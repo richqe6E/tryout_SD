@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Download, Smartphone } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -22,7 +24,7 @@ function getIosSnapshot(): boolean {
 }
 
 /**
- * Registrasi Service Worker + tombol instalasi PWA di HP Android/iOS untuk Siswa maupun Portal Admin.
+ * Registrasi Service Worker + panduan instalasi PWA di HP Android/iOS untuk Siswa maupun Portal Admin.
  */
 export function PwaInstallPrompt({ variant = "student" }: { variant?: "student" | "admin" }) {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
@@ -58,7 +60,7 @@ export function PwaInstallPrompt({ variant = "student" }: { variant?: "student" 
   const title =
     variant === "admin"
       ? "Instal Portal Admin di HP"
-      : "Instal Aplikasi Latihan Soal di HP";
+      : "Pasang Aplikasi Latihan Soal di HP";
 
   const handleInstall = async () => {
     if (!deferred) return;
@@ -69,35 +71,43 @@ export function PwaInstallPrompt({ variant = "student" }: { variant?: "student" 
   };
 
   return (
-    <div className="flex w-full items-center justify-between gap-3 rounded-2xl border-2 border-play-blue/40 bg-play-blue-soft/50 p-3.5 text-left">
-      <div className="flex items-start gap-2.5">
-        <Smartphone aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-play-blue-ink" />
-        <div className="text-xs font-bold text-play-ink sm:text-sm">
-          <p className="font-black text-play-blue-ink">{title}</p>
-          {deferred ? (
-            <p className="text-play-ink-muted">Pasang ke layar utama agar tampil penuh seperti aplikasi asli.</p>
-          ) : isIos ? (
-            <p className="text-play-ink-muted">
-              Di Safari iPhone/iPad: tekan tombol <strong>Bagikan (Share)</strong> →{" "}
-              <strong>Tambah ke Layar Utama</strong>.
-            </p>
-          ) : (
-            <p className="text-play-ink-muted">
-              Di Chrome HP: buka menu <strong>⋮</strong> → pilih <strong>Tambahkan ke layar utama / Instal aplikasi</strong>.
-            </p>
-          )}
+    <Card className="w-full rounded-2xl border border-play-blue/30 bg-play-blue-soft/35 py-3.5 text-left shadow-none ring-0">
+      <CardContent className="flex items-center justify-between gap-3 px-4">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-play-blue-ink shadow-2xs">
+            <Smartphone aria-hidden="true" className="size-4" />
+          </span>
+          <div className="text-xs leading-relaxed text-foreground sm:text-sm">
+            <p className="font-heading font-bold text-play-blue-ink">{title}</p>
+            {deferred ? (
+              <p className="text-muted-foreground">
+                Tambahkan ke layar utama agar tampil penuh seperti aplikasi asli.
+              </p>
+            ) : isIos ? (
+              <p className="text-muted-foreground">
+                Di Safari iPhone/iPad: tekan <strong className="text-foreground">Bagikan (Share)</strong>{" "}
+                → <strong className="text-foreground">Tambah ke Layar Utama</strong>.
+              </p>
+            ) : (
+              <p className="text-muted-foreground">
+                Di Chrome HP: buka menu <strong className="text-foreground">⋮</strong> → pilih{" "}
+                <strong className="text-foreground">Tambahkan ke layar utama / Instal aplikasi</strong>.
+              </p>
+            )}
+          </div>
         </div>
-      </div>
-      {deferred ? (
-        <button
-          type="button"
-          onClick={() => void handleInstall()}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-play-blue px-3.5 py-2 text-xs font-black text-white shadow-sm hover:opacity-95"
-        >
-          <Download aria-hidden="true" className="size-4" />
-          Instal
-        </button>
-      ) : null}
-    </div>
+        {deferred ? (
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => void handleInstall()}
+            className="h-9 shrink-0 rounded-xl bg-play-blue-strong px-3.5 text-xs font-bold text-white hover:bg-play-blue-strong/90"
+          >
+            <Download aria-hidden="true" className="size-3.5" />
+            Instal
+          </Button>
+        ) : null}
+      </CardContent>
+    </Card>
   );
 }

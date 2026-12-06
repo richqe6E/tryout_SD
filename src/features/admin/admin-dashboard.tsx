@@ -6,7 +6,9 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ClipboardCheck,
   Download,
+  ExternalLink,
   Eye,
   KeyRound,
   LogOut,
@@ -19,9 +21,23 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { PlayButton } from "@/components/ui/play-button";
 import { PwaInstallPrompt } from "@/components/pwa-install-prompt";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { PlayButton } from "@/components/ui/play-button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatClock } from "@/lib/format";
 import { logoutAction } from "@/server/actions/account-actions";
 import type {
@@ -62,6 +78,10 @@ export function AdminDashboard({
   const [subjectFilter, setSubjectFilter] = useState("semua");
   const [classFilter, setClassFilter] = useState("semua");
 
+  // Modal konfirmasi paksa kumpulkan (menggantikan window.confirm)
+  const [forceTarget, setForceTarget] = useState<{ sessionId: string; studentName: string } | null>(null);
+  const [forcing, setForcing] = useState(false);
+
   // Modal tinjau & koreksi esai
   const [inspectSession, setInspectSession] = useState<{
     sessionId: string;
@@ -98,18 +118,23 @@ export function AdminDashboard({
     return () => window.clearInterval(id);
   }, [autoRefresh, refresh]);
 
-  const forceSubmit = async (sessionId: string, studentName: string) => {
-    const confirmed = window.confirm(
-      `Paksa kumpulkan ujian milik ${studentName} sekarang? Jawaban yang sudah terisi akan langsung dinilai.`,
-    );
-    if (!confirmed) return;
-    const res = await fetch(`/api/admin/sessions/${sessionId}/force-submit`, { method: "POST" });
-    if (!res.ok) {
-      toast.error("Gagal memaksa kumpulkan sesi.");
-      return;
+  const confirmForceSubmit = async () => {
+    if (!forceTarget) return;
+    setForcing(true);
+    try {
+      const res = await fetch(`/api/admin/sessions/${forceTarget.sessionId}/force-submit`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        toast.error("Gagal memaksa kumpulkan sesi.");
+        return;
+      }
+      toast.success(`Ujian ${forceTarget.studentName} berhasil dikumpulkan.`);
+      setForceTarget(null);
+      void refresh(true);
+    } finally {
+      setForcing(false);
     }
-    toast.success(`Ujian ${studentName} berhasil dikumpulkan.`);
-    void refresh(true);
   };
 
   const openInspect = async (sessionId: string) => {
@@ -200,500 +225,766 @@ export function AdminDashboard({
   );
 
   return (
-    <div className="min-h-dvh bg-play-polar/50 text-play-ink">
-      <header className="sticky top-0 z-20 border-b-2 border-play-line bg-white">
+    <div className="min-h-dvh bg-muted/35 text-foreground">
+      <header className="sticky top-0 z-20 border-b border-border/80 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-8">
-          <div>
-            <p className="text-xs font-black tracking-wide text-play-blue-ink uppercase">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold tracking-wider text-play-blue-ink uppercase">
               Portal Guru / Admin · {adminName}
             </p>
-            <h1 className="text-xl font-black tracking-tight sm:text-2xl">
+            <h1 className="truncate font-heading text-lg font-extrabold tracking-tight sm:text-2xl">
               Pantauan Ujian Latihan Soal Yuk
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setAutoRefresh((v) => !v)}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-xl border-2 px-3 py-2 text-xs font-black",
-                autoRefresh
-                  ? "border-play-green bg-play-green-soft text-play-green-ink"
-                  : "border-play-line bg-white text-play-ink-muted",
+                "h-9 rounded-xl px-3 text-xs font-bold",
+                autoRefresh && "border-play-green bg-play-green-soft/70 text-play-green-ink hover:bg-play-green-soft",
               )}
             >
-              <Radio aria-hidden="true" className={cn("size-4", autoRefresh && "animate-pulse")} />
+              <Radio aria-hidden="true" className={cn("size-3.5", autoRefresh && "animate-pulse")} />
               Live {autoRefresh ? "ON (5d)" : "OFF"}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => void refresh(false)}
               disabled={refreshing}
-              className="inline-flex items-center gap-1.5 rounded-xl border-2 border-play-line bg-white px-3 py-2 text-xs font-black text-play-ink hover:bg-play-polar"
+              className="h-9 rounded-xl px-3 text-xs font-bold"
             >
-              <RefreshCw aria-hidden="true" className={cn("size-4", refreshing && "animate-spin")} />
+              <RefreshCw aria-hidden="true" className={cn("size-3.5", refreshing && "animate-spin")} />
               Muat Ulang
-            </button>
-            <Link
-              href="/mulai"
-              className="inline-flex items-center rounded-xl border-2 border-play-line bg-white px-3 py-2 text-xs font-black text-play-blue-ink hover:bg-play-polar"
-            >
-              Lihat Tampilan Siswa
-            </Link>
-            <button
+            </Button>
+            <Button variant="outline" size="sm" asChild className="h-9 rounded-xl px-3 text-xs font-bold">
+              <Link href="/mulai">
+                <ExternalLink aria-hidden="true" className="size-3.5" />
+                Mode Siswa
+              </Link>
+            </Button>
+            <Button
               type="button"
+              variant="destructive"
+              size="sm"
               onClick={() => void handleLogout()}
-              className="inline-flex items-center gap-1 rounded-xl border-2 border-play-red/40 bg-play-red-soft px-3 py-2 text-xs font-black text-play-red-ink"
+              className="h-9 rounded-xl px-3 text-xs font-bold"
             >
-              <LogOut aria-hidden="true" className="size-4" />
+              <LogOut aria-hidden="true" className="size-3.5" />
               Keluar
-            </button>
+            </Button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 md:px-8">
+      <main className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5 sm:gap-6 sm:py-6 md:px-8">
         <PwaInstallPrompt variant="admin" />
 
         {/* Statistik Ringkas */}
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-2xl border-2 border-play-blue bg-white p-4">
-            <p className="text-xs font-black text-play-blue-ink uppercase">Sedang Ujian Live</p>
-            <p className="mt-1 text-3xl font-black">{data.stats.activeNow}</p>
-          </div>
-          <div className="rounded-2xl border-2 border-play-red bg-white p-4">
-            <p className="text-xs font-black text-play-red-ink uppercase">Terdeteksi Pelanggaran</p>
-            <p className="mt-1 text-3xl font-black text-play-red-ink">{data.stats.flaggedNow}</p>
-          </div>
-          <div className="rounded-2xl border-2 border-play-green bg-white p-4">
-            <p className="text-xs font-black text-play-green-ink uppercase">Ujian Selesai</p>
-            <p className="mt-1 text-3xl font-black">{data.stats.totalFinished}</p>
-          </div>
-          <div className="rounded-2xl border-2 border-play-line bg-white p-4">
-            <p className="text-xs font-black text-play-ink-muted uppercase">Siswa Terdaftar</p>
-            <p className="mt-1 text-3xl font-black">{data.stats.totalStudents}</p>
-          </div>
-        </section>
-
-        {/* Tab Navigasi */}
-        <nav className="flex flex-wrap gap-2">
-          {[
-            { id: "live" as const, label: `Pantau Live (${data.liveSessions.length})` },
-            { id: "results" as const, label: `Rekap Nilai & Koreksi (${data.finishedSessions.length})` },
-            { id: "logs" as const, label: `Log Kecurangan (${data.proctorLogs.length})` },
-            { id: "students" as const, label: `Data Siswa (${data.students.length})` },
-          ].map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={cn(
-                "rounded-xl border-2 px-4 py-2.5 text-sm font-black transition-colors",
-                tab === item.id
-                  ? "border-play-blue bg-play-blue text-white"
-                  : "border-play-line bg-white text-play-ink hover:bg-play-polar",
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
-
-        {/* TAB 1: PANTAU LIVE */}
-        {tab === "live" ? (
-          <section className="flex flex-col gap-3">
-            {data.liveSessions.length === 0 ? (
-              <div className="rounded-2xl border-2 border-play-line bg-white p-10 text-center">
-                <p className="text-lg font-black">Belum ada siswa yang sedang mengerjakan ujian saat ini.</p>
-                <p className="mt-1 text-sm font-bold text-play-ink-muted">
-                  Halaman ini otomatis memperbarui tiap 5 detik begitu ada siswa memulai modul.
+        <section aria-label="Ringkasan statistik" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Card className="rounded-2xl border border-play-blue/40 bg-card py-4 shadow-2xs ring-0">
+            <CardContent className="flex items-start justify-between gap-2 px-4">
+              <div>
+                <p className="text-[11px] font-bold tracking-wider text-play-blue-ink uppercase">
+                  Sedang Ujian Live
+                </p>
+                <p className="mt-1 font-heading text-2xl font-extrabold tabular-nums sm:text-3xl">
+                  {data.stats.activeNow}
                 </p>
               </div>
+              <span className="inline-flex size-9 items-center justify-center rounded-xl bg-play-blue-soft text-play-blue-ink">
+                <Radio aria-hidden="true" className="size-4" />
+              </span>
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-2xl border border-play-red/40 bg-card py-4 shadow-2xs ring-0">
+            <CardContent className="flex items-start justify-between gap-2 px-4">
+              <div>
+                <p className="text-[11px] font-bold tracking-wider text-play-red-ink uppercase">
+                  Terdeteksi Pelanggaran
+                </p>
+                <p className="mt-1 font-heading text-2xl font-extrabold text-play-red-ink tabular-nums sm:text-3xl">
+                  {data.stats.flaggedNow}
+                </p>
+              </div>
+              <span className="inline-flex size-9 items-center justify-center rounded-xl bg-play-red-soft text-play-red-ink">
+                <ShieldAlert aria-hidden="true" className="size-4" />
+              </span>
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-2xl border border-play-green/40 bg-card py-4 shadow-2xs ring-0">
+            <CardContent className="flex items-start justify-between gap-2 px-4">
+              <div>
+                <p className="text-[11px] font-bold tracking-wider text-play-green-ink uppercase">
+                  Ujian Selesai
+                </p>
+                <p className="mt-1 font-heading text-2xl font-extrabold tabular-nums sm:text-3xl">
+                  {data.stats.totalFinished}
+                </p>
+              </div>
+              <span className="inline-flex size-9 items-center justify-center rounded-xl bg-play-green-soft text-play-green-ink">
+                <ClipboardCheck aria-hidden="true" className="size-4" />
+              </span>
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-2xl border border-border bg-card py-4 shadow-2xs ring-0">
+            <CardContent className="flex items-start justify-between gap-2 px-4">
+              <div>
+                <p className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+                  Siswa Terdaftar
+                </p>
+                <p className="mt-1 font-heading text-2xl font-extrabold tabular-nums sm:text-3xl">
+                  {data.stats.totalStudents}
+                </p>
+              </div>
+              <span className="inline-flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                <Users aria-hidden="true" className="size-4" />
+              </span>
+            </CardContent>
+          </Card>
+        </section>
+
+        {/* Tab Navigasi Resmi shadcn/ui */}
+        <Tabs value={tab} onValueChange={(v) => setTab(v as AdminTab)} className="flex flex-col gap-4">
+          <div className="overflow-x-auto pb-1">
+            <TabsList className="inline-flex h-auto w-auto gap-1 rounded-2xl border border-border bg-card p-1 shadow-2xs">
+              <TabsTrigger
+                value="live"
+                className="h-9 rounded-xl px-3.5 text-xs font-bold data-active:bg-play-blue-strong data-active:text-white sm:text-sm"
+              >
+                Pantau Live ({data.liveSessions.length})
+              </TabsTrigger>
+              <TabsTrigger
+                value="results"
+                className="h-9 rounded-xl px-3.5 text-xs font-bold data-active:bg-play-blue-strong data-active:text-white sm:text-sm"
+              >
+                Rekap &amp; Koreksi ({data.finishedSessions.length})
+              </TabsTrigger>
+              <TabsTrigger
+                value="logs"
+                className="h-9 rounded-xl px-3.5 text-xs font-bold data-active:bg-play-blue-strong data-active:text-white sm:text-sm"
+              >
+                Log Kecurangan ({data.proctorLogs.length})
+              </TabsTrigger>
+              <TabsTrigger
+                value="students"
+                className="h-9 rounded-xl px-3.5 text-xs font-bold data-active:bg-play-blue-strong data-active:text-white sm:text-sm"
+              >
+                Data Siswa ({data.students.length})
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          {/* TAB 1: PANTAU LIVE */}
+          <TabsContent value="live" className="flex flex-col gap-3">
+            {data.liveSessions.length === 0 ? (
+              <Card className="rounded-2xl border border-border bg-card py-10 text-center shadow-2xs ring-0">
+                <CardContent className="flex flex-col items-center gap-2 px-6">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/assets/verified.gif"
+                    alt=""
+                    width={64}
+                    height={64}
+                    className="size-16 object-contain motion-reduce:hidden"
+                  />
+                  <p className="font-heading text-base font-extrabold sm:text-lg">
+                    Belum ada siswa yang sedang mengerjakan ujian saat ini.
+                  </p>
+                  <p className="max-w-md text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                    Halaman ini otomatis memperbarui setiap 5 detik begitu ada siswa memulai salah satu dari 6
+                    modul latihan.
+                  </p>
+                </CardContent>
+              </Card>
             ) : (
               <div className="grid gap-3 md:grid-cols-2">
                 {data.liveSessions.map((session) => (
-                  <article
+                  <Card
                     key={session.sessionId}
                     className={cn(
-                      "flex flex-col gap-3 rounded-2xl border-2 bg-white p-4",
+                      "rounded-2xl border-2 bg-card py-4 shadow-2xs ring-0",
                       session.splitScreenDetected || session.violationCount >= 2
-                        ? "border-play-red bg-play-red-soft/25"
+                        ? "border-play-red bg-play-red-soft/20"
                         : session.violationCount > 0
                           ? "border-play-gold bg-play-gold-soft/20"
-                          : "border-play-line",
+                          : "border-border",
                     )}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-lg font-black">{session.studentName}</p>
-                        <p className="text-xs font-bold text-play-ink-muted">
-                          @{session.username} · {session.className} · {session.subjectName}
-                        </p>
+                    <CardContent className="flex flex-col gap-3 px-4 sm:px-5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate font-heading text-base font-extrabold sm:text-lg">
+                            {session.studentName}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            @{session.username} · {session.className} · {session.subjectName}
+                          </p>
+                        </div>
+                        <Badge
+                          variant="secondary"
+                          className={cn(
+                            "h-6 shrink-0 rounded-full px-2.5 text-[11px] font-bold",
+                            session.online
+                              ? "bg-play-green-soft text-play-green-ink"
+                              : "bg-muted text-muted-foreground",
+                          )}
+                        >
+                          {session.online ? "● Online" : "○ Terjeda/Offline"}
+                        </Badge>
                       </div>
-                      <span
-                        className={cn(
-                          "rounded-full px-2.5 py-1 text-xs font-black",
-                          session.online
-                            ? "bg-play-green-soft text-play-green-ink"
-                            : "bg-play-polar text-play-ink-muted",
-                        )}
-                      >
-                        {session.online ? "● Online" : "○ Terjeda/Offline"}
-                      </span>
-                    </div>
 
-                    <div className="flex flex-wrap gap-2 text-xs font-black">
-                      <span className="rounded-lg bg-play-blue-soft px-2.5 py-1 text-play-blue-ink">
-                        Soal #{session.lastOrderNumber} · Terjawab {session.answeredCount}/{session.totalQuestions}
-                      </span>
-                      <span className="rounded-lg bg-play-polar px-2.5 py-1 text-play-ink">
-                        Sisa {formatClock(session.remainingSeconds)}
-                      </span>
-                      <span
-                        className={cn(
-                          "inline-flex items-center gap-1 rounded-lg px-2.5 py-1",
-                          session.violationCount > 0
-                            ? "bg-play-red text-white"
-                            : "bg-play-green-soft text-play-green-ink",
-                        )}
-                      >
-                        <ShieldAlert aria-hidden="true" className="size-3.5" />
-                        Peringatan {session.violationCount}/3
-                      </span>
-                      {session.splitScreenDetected ? (
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-red-700 px-2.5 py-1 text-white">
-                          <SplitSquareHorizontal aria-hidden="true" className="size-3.5" />
-                          LAYAR BELAH / CURANG
-                        </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        <Badge className="h-6 rounded-lg bg-play-blue-soft px-2.5 text-xs font-bold text-play-blue-ink">
+                          Soal #{session.lastOrderNumber} · Terjawab {session.answeredCount}/{session.totalQuestions}
+                        </Badge>
+                        <Badge variant="secondary" className="h-6 rounded-lg px-2.5 text-xs font-bold tabular-nums">
+                          Sisa {formatClock(session.remainingSeconds)}
+                        </Badge>
+                        <Badge
+                          className={cn(
+                            "h-6 rounded-lg px-2.5 text-xs font-bold",
+                            session.violationCount > 0
+                              ? "bg-play-red text-white"
+                              : "bg-play-green-soft text-play-green-ink",
+                          )}
+                        >
+                          <ShieldAlert aria-hidden="true" className="size-3.5" />
+                          Peringatan {session.violationCount}/3
+                        </Badge>
+                        {session.splitScreenDetected ? (
+                          <Badge className="h-6 rounded-lg bg-destructive px-2.5 text-xs font-bold text-destructive-foreground">
+                            <SplitSquareHorizontal aria-hidden="true" className="size-3.5" />
+                            Layar Belah / Curang
+                          </Badge>
+                        ) : null}
+                      </div>
+
+                      {session.deviceInfo ? (
+                        <p className="text-xs text-muted-foreground">Perangkat: {session.deviceInfo}</p>
                       ) : null}
-                    </div>
 
-                    {session.deviceInfo ? (
-                      <p className="text-xs font-bold text-play-ink-muted">Perangkat: {session.deviceInfo}</p>
-                    ) : null}
-
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => void forceSubmit(session.sessionId, session.studentName)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border-2 border-play-red bg-play-red-soft px-3 py-2 text-xs font-black text-play-red-ink hover:bg-play-red hover:text-white"
-                      >
-                        <StopCircle aria-hidden="true" className="size-4" />
-                        Paksa Kumpulkan
-                      </button>
-                    </div>
-                  </article>
+                      <div className="pt-1">
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          onClick={() =>
+                            setForceTarget({
+                              sessionId: session.sessionId,
+                              studentName: session.studentName,
+                            })
+                          }
+                          className="h-9 rounded-xl px-3 text-xs font-bold"
+                        >
+                          <StopCircle aria-hidden="true" className="size-4" />
+                          Paksa Kumpulkan
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
                 ))}
               </div>
             )}
-          </section>
-        ) : null}
+          </TabsContent>
 
-        {/* TAB 2: REKAP NILAI & KOREKSI ESAI */}
-        {tab === "results" ? (
-          <section className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-play-line bg-white p-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label="Filter Mata Pelajaran"
-                  value={subjectFilter}
-                  onChange={(e) => setSubjectFilter(e.target.value)}
-                  className="rounded-xl border-2 border-play-line bg-play-polar px-3 py-2 text-sm font-bold"
-                >
-                  <option value="semua">Semua Mata Pelajaran</option>
-                  {uniqueSubjects.map((s) => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Filter Kelas"
-                  value={classFilter}
-                  onChange={(e) => setClassFilter(e.target.value)}
-                  className="rounded-xl border-2 border-play-line bg-play-polar px-3 py-2 text-sm font-bold"
-                >
-                  <option value="semua">Semua Kelas</option>
-                  {uniqueClasses.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              </div>
-              <a
-                href="/api/admin/results/export"
-                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-play-green bg-play-green px-4 py-2 text-sm font-black text-white"
-              >
-                <Download aria-hidden="true" className="size-4" />
-                Unduh Rekap CSV
-              </a>
-            </div>
+          {/* TAB 2: REKAP NILAI & KOREKSI ESAI */}
+          <TabsContent value="results" className="flex flex-col gap-4">
+            <Card className="rounded-2xl border border-border bg-card py-3.5 shadow-2xs ring-0">
+              <CardContent className="flex flex-wrap items-center justify-between gap-3 px-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Select value={subjectFilter} onValueChange={setSubjectFilter}>
+                    <SelectTrigger
+                      aria-label="Filter Mata Pelajaran"
+                      className="h-9 w-48 rounded-xl bg-muted/50 text-xs font-semibold sm:text-sm"
+                    >
+                      <SelectValue placeholder="Semua Mata Pelajaran" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="semua">Semua Mata Pelajaran</SelectItem>
+                      {uniqueSubjects.map((s) => (
+                        <SelectItem key={s} value={s}>
+                          {s}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
 
-            <div className="overflow-x-auto rounded-2xl border-2 border-play-line bg-white">
-              <table className="w-full min-w-[720px] border-collapse text-left text-sm">
-                <thead className="border-b-2 border-play-line bg-play-polar text-xs font-black text-play-ink-muted uppercase">
-                  <tr>
-                    <th className="px-4 py-3">Siswa</th>
-                    <th className="px-4 py-3">Modul Mapel</th>
-                    <th className="px-4 py-3">Nilai</th>
-                    <th className="px-4 py-3">Benar/Salah</th>
-                    <th className="px-4 py-3">Status Anti-Curang</th>
-                    <th className="px-4 py-3">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-play-line font-bold">
-                  {filteredResults.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-play-ink-muted">
-                        Belum ada data hasil ujian.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredResults.map((row) => (
-                      <tr key={row.sessionId} className="hover:bg-play-polar/40">
-                        <td className="px-4 py-3">
-                          <p className="font-black">{row.studentName}</p>
-                          <p className="text-xs text-play-ink-muted">
-                            @{row.username} · {row.className}
+                  <Select value={classFilter} onValueChange={setClassFilter}>
+                    <SelectTrigger
+                      aria-label="Filter Kelas"
+                      className="h-9 w-40 rounded-xl bg-muted/50 text-xs font-semibold sm:text-sm"
+                    >
+                      <SelectValue placeholder="Semua Kelas" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="semua">Semua Kelas</SelectItem>
+                      {uniqueClasses.map((c) => (
+                        <SelectItem key={c} value={c}>
+                          {c}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <Button
+                  asChild
+                  size="sm"
+                  className="h-9 rounded-xl bg-play-green-strong px-4 text-xs font-bold text-white hover:bg-play-green-strong/90"
+                >
+                  <a href="/api/admin/results/export">
+                    <Download aria-hidden="true" className="size-4" />
+                    Unduh Rekap CSV
+                  </a>
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* Tampilan kartu mobile (< md) */}
+            <div className="grid gap-3 md:hidden">
+              {filteredResults.length === 0 ? (
+                <Card className="rounded-2xl border border-border bg-card py-8 text-center shadow-2xs ring-0">
+                  <CardContent className="text-sm text-muted-foreground">
+                    Belum ada data hasil ujian.
+                  </CardContent>
+                </Card>
+              ) : (
+                filteredResults.map((row) => (
+                  <Card key={row.sessionId} className="rounded-2xl border border-border bg-card py-4 shadow-2xs ring-0">
+                    <CardContent className="flex flex-col gap-3 px-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate font-heading text-base font-extrabold">{row.studentName}</p>
+                          <p className="text-xs text-muted-foreground">
+                            @{row.username} · {row.className} · {row.subjectName}
                           </p>
-                        </td>
-                        <td className="px-4 py-3">{row.subjectName}</td>
-                        <td className="px-4 py-3">
-                          <span
-                            className={cn(
-                              "rounded-full px-3 py-1 text-base font-black",
-                              row.score >= 70
-                                ? "bg-play-green-soft text-play-green-ink"
-                                : "bg-play-red-soft text-play-red-ink",
-                            )}
-                          >
-                            {row.score}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-xs">
-                          ✓ {row.correctCount} · ✗ {row.wrongCount} · ○ {row.unansweredCount}
-                        </td>
-                        <td className="px-4 py-3 text-xs">
-                          <div className="flex flex-wrap gap-1">
-                            <span
-                              className={cn(
-                                "rounded-md px-2 py-0.5 font-black",
-                                row.violationCount > 0 || row.submitReason === "cheat_limit"
-                                  ? "bg-play-red-soft text-play-red-ink"
-                                  : "bg-play-green-soft text-play-green-ink",
-                              )}
-                            >
-                              {SUBMIT_REASON_LABEL[row.submitReason ?? "manual"]} ({row.violationCount}x)
-                            </span>
-                            {row.splitScreenDetected ? (
-                              <span className="rounded-md bg-red-700 px-2 py-0.5 font-black text-white">
-                                Split-Screen
-                              </span>
-                            ) : null}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <button
-                            type="button"
-                            onClick={() => void openInspect(row.sessionId)}
-                            disabled={inspectLoading}
-                            className="inline-flex items-center gap-1 rounded-xl border-2 border-play-blue bg-play-blue-soft px-3 py-1.5 text-xs font-black text-play-blue-ink hover:bg-play-blue hover:text-white"
-                          >
-                            <Eye aria-hidden="true" className="size-3.5" />
-                            Detail & Koreksi Esai
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        ) : null}
-
-        {/* TAB 3: LOG KECURANGAN */}
-        {tab === "logs" ? (
-          <section className="overflow-x-auto rounded-2xl border-2 border-play-line bg-white">
-            <table className="w-full min-w-[680px] border-collapse text-left text-sm">
-              <thead className="border-b-2 border-play-line bg-play-polar text-xs font-black text-play-ink-muted uppercase">
-                <tr>
-                  <th className="px-4 py-3">Waktu</th>
-                  <th className="px-4 py-3">Siswa</th>
-                  <th className="px-4 py-3">Mapel</th>
-                  <th className="px-4 py-3">Jenis Kejadian</th>
-                  <th className="px-4 py-3">Peringatan</th>
-                  <th className="px-4 py-3">Detail</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-play-line font-bold">
-                {data.proctorLogs.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-play-ink-muted">
-                      Belum ada pelanggaran tercatat. Semua ujian berjalan jujur!
-                    </td>
-                  </tr>
-                ) : (
-                  data.proctorLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-play-red-soft/20">
-                      <td className="px-4 py-3 text-xs whitespace-nowrap">
-                        {new Date(log.createdAt).toLocaleString("id-ID")}
-                      </td>
-                      <td className="px-4 py-3">
-                        <p className="font-black">{log.studentName}</p>
-                        <p className="text-xs text-play-ink-muted">@{log.username} · {log.className}</p>
-                      </td>
-                      <td className="px-4 py-3">{log.subjectName}</td>
-                      <td className="px-4 py-3">
+                        </div>
                         <span
                           className={cn(
-                            "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-black",
-                            log.eventType === "split_screen"
-                              ? "bg-red-700 text-white"
+                            "rounded-full px-3 py-1 font-heading text-base font-extrabold tabular-nums",
+                            row.score >= 70
+                              ? "bg-play-green-soft text-play-green-ink"
                               : "bg-play-red-soft text-play-red-ink",
                           )}
                         >
-                          <AlertTriangle aria-hidden="true" className="size-3.5" />
-                          {EVENT_LABEL[log.eventType] ?? log.eventType}
+                          {row.score}
                         </span>
-                      </td>
-                      <td className="px-4 py-3 font-black text-play-red-ink">#{log.warningNumber}</td>
-                      <td className="px-4 py-3 text-xs text-play-ink-muted">{log.detail || "-"}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </section>
-        ) : null}
-
-        {/* TAB 4: DATA SISWA */}
-        {tab === "students" ? (
-          <section className="overflow-x-auto rounded-2xl border-2 border-play-line bg-white">
-            <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-              <thead className="border-b-2 border-play-line bg-play-polar text-xs font-black text-play-ink-muted uppercase">
-                <tr>
-                  <th className="px-4 py-3">Nama & Username</th>
-                  <th className="px-4 py-3">Kelas</th>
-                  <th className="px-4 py-3">Tryout Selesai</th>
-                  <th className="px-4 py-3">Rata-Rata</th>
-                  <th className="px-4 py-3">Total Pelanggaran</th>
-                  <th className="px-4 py-3">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-play-line font-bold">
-                {data.students.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-play-ink-muted">
-                      Belum ada siswa yang mendaftar.
-                    </td>
-                  </tr>
-                ) : (
-                  data.students.map((student) => (
-                    <tr key={student.id}>
-                      <td className="px-4 py-3">
-                        <p className="inline-flex items-center gap-1.5 font-black">
-                          <Users aria-hidden="true" className="size-4 text-play-blue-ink" />
-                          {student.name}
-                        </p>
-                        <p className="text-xs text-play-ink-muted">@{student.username}</p>
-                      </td>
-                      <td className="px-4 py-3">{student.className}</td>
-                      <td className="px-4 py-3">{student.completedCount}</td>
-                      <td className="px-4 py-3 font-black">{student.averageScore}</td>
-                      <td className="px-4 py-3">
-                        <span
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <Badge variant="secondary" className="h-6 rounded-lg px-2 font-semibold">
+                          ✓ {row.correctCount} · ✗ {row.wrongCount} · ○ {row.unansweredCount}
+                        </Badge>
+                        <Badge
                           className={cn(
-                            "rounded-full px-2.5 py-0.5 text-xs font-black",
+                            "h-6 rounded-lg px-2 font-bold",
+                            row.violationCount > 0 || row.submitReason === "cheat_limit"
+                              ? "bg-play-red-soft text-play-red-ink"
+                              : "bg-play-green-soft text-play-green-ink",
+                          )}
+                        >
+                          {SUBMIT_REASON_LABEL[row.submitReason ?? "manual"]} ({row.violationCount}x)
+                        </Badge>
+                        {row.splitScreenDetected ? (
+                          <Badge className="h-6 rounded-lg bg-destructive px-2 font-bold text-destructive-foreground">
+                            Split-Screen
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void openInspect(row.sessionId)}
+                        disabled={inspectLoading}
+                        className="h-9 w-full rounded-xl border-play-blue/50 bg-play-blue-soft/50 text-xs font-bold text-play-blue-ink"
+                      >
+                        <Eye aria-hidden="true" className="size-3.5" />
+                        Detail &amp; Koreksi Esai
+                      </Button>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </div>
+
+            {/* Tampilan tabel desktop (md+) */}
+            <Card className="hidden overflow-hidden rounded-2xl border border-border bg-card py-0 shadow-2xs ring-0 md:block">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+                  <thead className="border-b border-border bg-muted/50 text-xs font-bold text-muted-foreground uppercase">
+                    <tr>
+                      <th className="px-4 py-3">Siswa</th>
+                      <th className="px-4 py-3">Modul Mapel</th>
+                      <th className="px-4 py-3">Nilai</th>
+                      <th className="px-4 py-3">Benar / Salah</th>
+                      <th className="px-4 py-3">Status Anti-Curang</th>
+                      <th className="px-4 py-3">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {filteredResults.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
+                          Belum ada data hasil ujian.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredResults.map((row) => (
+                        <tr key={row.sessionId} className="transition-colors hover:bg-muted/30">
+                          <td className="px-4 py-3">
+                            <p className="font-bold text-foreground">{row.studentName}</p>
+                            <p className="text-xs text-muted-foreground">
+                              @{row.username} · {row.className}
+                            </p>
+                          </td>
+                          <td className="px-4 py-3 font-medium">{row.subjectName}</td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={cn(
+                                "inline-block rounded-full px-3 py-0.5 font-heading text-sm font-extrabold tabular-nums",
+                                row.score >= 70
+                                  ? "bg-play-green-soft text-play-green-ink"
+                                  : "bg-play-red-soft text-play-red-ink",
+                              )}
+                            >
+                              {row.score}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-xs font-semibold tabular-nums">
+                            ✓ {row.correctCount} · ✗ {row.wrongCount} · ○ {row.unansweredCount}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-wrap gap-1">
+                              <Badge
+                                className={cn(
+                                  "h-6 rounded-lg px-2 text-xs font-bold",
+                                  row.violationCount > 0 || row.submitReason === "cheat_limit"
+                                    ? "bg-play-red-soft text-play-red-ink"
+                                    : "bg-play-green-soft text-play-green-ink",
+                                )}
+                              >
+                                {SUBMIT_REASON_LABEL[row.submitReason ?? "manual"]} ({row.violationCount}x)
+                              </Badge>
+                              {row.splitScreenDetected ? (
+                                <Badge className="h-6 rounded-lg bg-destructive px-2 text-xs font-bold text-destructive-foreground">
+                                  Split-Screen
+                                </Badge>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => void openInspect(row.sessionId)}
+                              disabled={inspectLoading}
+                              className="h-8 rounded-lg border-play-blue/50 bg-play-blue-soft/50 px-3 text-xs font-bold text-play-blue-ink hover:bg-play-blue-soft"
+                            >
+                              <Eye aria-hidden="true" className="size-3.5" />
+                              Koreksi Esai
+                            </Button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </TabsContent>
+
+          {/* TAB 3: LOG KECURANGAN */}
+          <TabsContent value="logs">
+            <Card className="overflow-hidden rounded-2xl border border-border bg-card py-0 shadow-2xs ring-0">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+                  <thead className="border-b border-border bg-muted/50 text-xs font-bold text-muted-foreground uppercase">
+                    <tr>
+                      <th className="px-4 py-3">Waktu</th>
+                      <th className="px-4 py-3">Siswa</th>
+                      <th className="px-4 py-3">Mapel</th>
+                      <th className="px-4 py-3">Jenis Kejadian</th>
+                      <th className="px-4 py-3">Peringatan</th>
+                      <th className="px-4 py-3">Detail</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {data.proctorLogs.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
+                          Belum ada pelanggaran tercatat. Semua ujian berjalan jujur!
+                        </td>
+                      </tr>
+                    ) : (
+                      data.proctorLogs.map((log) => (
+                        <tr key={log.id} className="transition-colors hover:bg-play-red-soft/15">
+                          <td className="px-4 py-3 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                            {new Date(log.createdAt).toLocaleString("id-ID")}
+                          </td>
+                          <td className="px-4 py-3">
+                            <p className="font-bold text-foreground">{log.studentName}</p>
+                            <p className="text-xs text-muted-foreground">
+                              @{log.username} · {log.className}
+                            </p>
+                          </td>
+                          <td className="px-4 py-3 font-medium">{log.subjectName}</td>
+                          <td className="px-4 py-3">
+                            <Badge
+                              className={cn(
+                                "h-6 rounded-full px-2.5 text-xs font-bold",
+                                log.eventType === "split_screen"
+                                  ? "bg-destructive text-destructive-foreground"
+                                  : "bg-play-red-soft text-play-red-ink",
+                              )}
+                            >
+                              <AlertTriangle aria-hidden="true" className="size-3.5" />
+                              {EVENT_LABEL[log.eventType] ?? log.eventType}
+                            </Badge>
+                          </td>
+                          <td className="px-4 py-3 font-heading font-extrabold text-play-red-ink tabular-nums">
+                            #{log.warningNumber}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-muted-foreground">{log.detail || "-"}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </TabsContent>
+
+          {/* TAB 4: DATA SISWA */}
+          <TabsContent value="students">
+            <div className="grid gap-3 md:hidden">
+              {data.students.length === 0 ? (
+                <Card className="rounded-2xl border border-border bg-card py-8 text-center shadow-2xs ring-0">
+                  <CardContent className="text-sm text-muted-foreground">
+                    Belum ada siswa yang mendaftar.
+                  </CardContent>
+                </Card>
+              ) : (
+                data.students.map((student) => (
+                  <Card key={student.id} className="rounded-2xl border border-border bg-card py-4 shadow-2xs ring-0">
+                    <CardContent className="flex flex-col gap-3 px-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-heading text-base font-extrabold">{student.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            @{student.username} · {student.className}
+                          </p>
+                        </div>
+                        <Badge
+                          className={cn(
+                            "h-6 rounded-full px-2.5 text-xs font-bold",
                             student.totalViolations > 0
                               ? "bg-play-red-soft text-play-red-ink"
                               : "bg-play-green-soft text-play-green-ink",
                           )}
                         >
-                          {student.totalViolations}x
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setResetTarget(student);
-                            setNewPassword("");
-                          }}
-                          className="inline-flex items-center gap-1 rounded-xl border-2 border-play-line bg-white px-3 py-1.5 text-xs font-black text-play-ink hover:bg-play-polar"
-                        >
-                          <KeyRound aria-hidden="true" className="size-3.5" />
-                          Reset Password
-                        </button>
-                      </td>
+                          {student.totalViolations}x pelanggaran
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Tryout selesai: <strong className="text-foreground">{student.completedCount}</strong> ·
+                        Rata-rata: <strong className="text-foreground">{student.averageScore}</strong>
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setResetTarget(student);
+                          setNewPassword("");
+                        }}
+                        className="h-9 w-full rounded-xl text-xs font-bold"
+                      >
+                        <KeyRound aria-hidden="true" className="size-3.5" />
+                        Reset Password
+                      </Button>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </div>
+
+            <Card className="hidden overflow-hidden rounded-2xl border border-border bg-card py-0 shadow-2xs ring-0 md:block">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+                  <thead className="border-b border-border bg-muted/50 text-xs font-bold text-muted-foreground uppercase">
+                    <tr>
+                      <th className="px-4 py-3">Nama &amp; Username</th>
+                      <th className="px-4 py-3">Kelas</th>
+                      <th className="px-4 py-3">Tryout Selesai</th>
+                      <th className="px-4 py-3">Rata-Rata</th>
+                      <th className="px-4 py-3">Total Pelanggaran</th>
+                      <th className="px-4 py-3">Aksi</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </section>
-        ) : null}
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {data.students.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
+                          Belum ada siswa yang mendaftar.
+                        </td>
+                      </tr>
+                    ) : (
+                      data.students.map((student) => (
+                        <tr key={student.id} className="transition-colors hover:bg-muted/30">
+                          <td className="px-4 py-3">
+                            <p className="inline-flex items-center gap-1.5 font-bold text-foreground">
+                              <Users aria-hidden="true" className="size-4 text-play-blue-ink" />
+                              {student.name}
+                            </p>
+                            <p className="text-xs text-muted-foreground">@{student.username}</p>
+                          </td>
+                          <td className="px-4 py-3 font-medium">{student.className}</td>
+                          <td className="px-4 py-3 font-semibold tabular-nums">{student.completedCount}</td>
+                          <td className="px-4 py-3 font-heading font-extrabold tabular-nums">
+                            {student.averageScore}
+                          </td>
+                          <td className="px-4 py-3">
+                            <Badge
+                              className={cn(
+                                "h-6 rounded-full px-2.5 text-xs font-bold",
+                                student.totalViolations > 0
+                                  ? "bg-play-red-soft text-play-red-ink"
+                                  : "bg-play-green-soft text-play-green-ink",
+                              )}
+                            >
+                              {student.totalViolations}x
+                            </Badge>
+                          </td>
+                          <td className="px-4 py-3">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setResetTarget(student);
+                                setNewPassword("");
+                              }}
+                              className="h-8 rounded-lg px-3 text-xs font-bold"
+                            >
+                              <KeyRound aria-hidden="true" className="size-3.5" />
+                              Reset Password
+                            </Button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </main>
+
+      {/* Dialog Konfirmasi Paksa Kumpulkan */}
+      <Dialog open={Boolean(forceTarget)} onOpenChange={(open) => !forcing && !open && setForceTarget(null)}>
+        <DialogContent className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-6 sm:max-w-md">
+          <DialogTitle className="font-heading text-xl font-extrabold text-foreground">
+            Paksa Kumpulkan Ujian?
+          </DialogTitle>
+          <DialogDescription className="text-sm leading-relaxed text-muted-foreground">
+            Sesi ujian milik <strong className="text-foreground">{forceTarget?.studentName}</strong> akan
+            langsung ditutup. Semua jawaban yang sudah terisi otomatis tersimpan dan dinilai.
+          </DialogDescription>
+          <div className="flex gap-2 pt-1">
+            <PlayButton block onClick={() => setForceTarget(null)} disabled={forcing}>
+              Batal
+            </PlayButton>
+            <PlayButton tone="blue" block onClick={() => void confirmForceSubmit()} disabled={forcing}>
+              {forcing ? "Mengumpulkan…" : "Ya, Kumpulkan Sekarang"}
+            </PlayButton>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Dialog Detail & Koreksi Esai */}
       <Dialog open={Boolean(inspectSession)} onOpenChange={(open) => !open && setInspectSession(null)}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto rounded-3xl border-2 border-play-line bg-white p-6 sm:max-w-3xl">
-          <DialogTitle className="text-xl font-black">
-            Koreksi & Analisis Jawaban — {inspectSession?.studentName}
+        <DialogContent className="max-h-[85dvh] overflow-y-auto rounded-3xl border border-border bg-card p-5 sm:max-w-3xl sm:p-6">
+          <DialogTitle className="font-heading text-lg font-extrabold sm:text-xl">
+            Koreksi &amp; Analisis Jawaban — {inspectSession?.studentName}
           </DialogTitle>
-          <DialogDescription className="text-sm font-bold text-play-ink-muted">
+          <DialogDescription className="text-xs text-muted-foreground sm:text-sm">
             @{inspectSession?.username} · {inspectSession?.className} · {inspectSession?.subjectName} ·{" "}
-            <strong className="text-play-blue-ink">Skor Saat Ini: {inspectSession?.score}</strong>
+            <strong className="font-bold text-play-blue-ink">Skor Saat Ini: {inspectSession?.score}</strong>
           </DialogDescription>
 
-          <div className="mt-2 flex flex-col gap-3">
+          <Separator />
+
+          <div className="flex flex-col gap-3">
             {inspectSession?.items
               .filter((item) => item.questionType !== "pg")
               .map((item) => (
-                <div key={item.questionId} className="rounded-2xl border-2 border-play-line p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-black text-play-blue-ink uppercase">
-                      No. {item.orderNumber} · {item.questionType.toUpperCase()} (Maks {item.maxPoints} poin)
-                    </span>
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-black",
-                        item.isCorrect
-                          ? "bg-play-green-soft text-play-green-ink"
-                          : "bg-play-red-soft text-play-red-ink",
-                      )}
-                    >
-                      {item.reviewedByAdmin ? (
-                        <CheckCircle2 aria-hidden="true" className="size-3.5" />
-                      ) : null}
-                      Kesesuaian Cerdas: {item.similarityPercent ?? 0}% · Poin {item.earnedPoints}/{item.maxPoints}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-sm font-extrabold text-play-ink">{item.questionText}</p>
-                  <div className="mt-2 rounded-xl bg-play-polar p-3 text-sm font-bold">
-                    <p className="text-xs font-black text-play-ink-muted uppercase">Jawaban Siswa:</p>
-                    <p className="mt-0.5 whitespace-pre-line">{item.textAnswer || "(Kosong)"}</p>
-                  </div>
-                  <div className="mt-2 rounded-xl bg-play-green-soft/40 p-3 text-xs font-bold">
-                    <p className="font-black text-play-green-ink uppercase">Kunci Jawaban Asli:</p>
-                    <p className="mt-0.5">{item.modelAnswer}</p>
-                  </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-black text-play-ink-muted">Koreksi Poin Guru:</span>
-                    {Array.from({ length: item.maxPoints + 1 }, (_, pt) => (
-                      <button
-                        key={pt}
-                        type="button"
-                        onClick={() => void updateAnswerPoints(inspectSession.sessionId, item.questionId, pt)}
+                <Card key={item.questionId} className="rounded-2xl border border-border bg-card py-4 shadow-none ring-0">
+                  <CardContent className="flex flex-col gap-3 px-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Badge variant="secondary" className="h-6 rounded-full px-2.5 text-[11px] font-bold uppercase">
+                        No. {item.orderNumber} · {item.questionType} (Maks {item.maxPoints} poin)
+                      </Badge>
+                      <Badge
                         className={cn(
-                          "rounded-lg border-2 px-3 py-1 text-xs font-black",
-                          item.earnedPoints === pt
-                            ? "border-play-blue bg-play-blue text-white"
-                            : "border-play-line bg-white text-play-ink hover:bg-play-polar",
+                          "h-6 rounded-full px-2.5 text-xs font-bold",
+                          item.isCorrect
+                            ? "bg-play-green-soft text-play-green-ink"
+                            : "bg-play-red-soft text-play-red-ink",
                         )}
                       >
-                        {pt}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                        {item.reviewedByAdmin ? (
+                          <CheckCircle2 aria-hidden="true" className="size-3.5" />
+                        ) : null}
+                        Kesesuaian: {item.similarityPercent ?? 0}% · Poin {item.earnedPoints}/{item.maxPoints}
+                      </Badge>
+                    </div>
+                    <p className="text-sm leading-relaxed font-semibold text-foreground">{item.questionText}</p>
+                    <div className="grid gap-2.5 md:grid-cols-2">
+                      <div className="rounded-xl bg-muted/60 p-3 text-xs leading-relaxed sm:text-sm">
+                        <p className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
+                          Jawaban Siswa
+                        </p>
+                        <p className="mt-1 whitespace-pre-line text-foreground">
+                          {item.textAnswer || "(Kosong)"}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-play-green-soft/35 p-3 text-xs leading-relaxed sm:text-sm">
+                        <p className="text-[11px] font-bold tracking-wide text-play-green-ink uppercase">
+                          Kunci / Contoh Jawaban Asli
+                        </p>
+                        <p className="mt-1 text-foreground">{item.modelAnswer}</p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span className="mr-1 text-xs font-bold text-muted-foreground">Koreksi Poin Guru:</span>
+                      {Array.from({ length: item.maxPoints + 1 }, (_, pt) => (
+                        <Button
+                          key={pt}
+                          type="button"
+                          size="sm"
+                          variant={item.earnedPoints === pt ? "default" : "outline"}
+                          onClick={() => void updateAnswerPoints(inspectSession.sessionId, item.questionId, pt)}
+                          className={cn(
+                            "h-8 min-w-9 rounded-lg px-2.5 text-xs font-bold tabular-nums",
+                            item.earnedPoints === pt && "bg-play-blue-strong text-white hover:bg-play-blue-strong/90",
+                          )}
+                        >
+                          {pt}
+                        </Button>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
               ))}
           </div>
         </DialogContent>
@@ -701,21 +992,28 @@ export function AdminDashboard({
 
       {/* Dialog Reset Password Siswa */}
       <Dialog open={Boolean(resetTarget)} onOpenChange={(open) => !open && setResetTarget(null)}>
-        <DialogContent className="flex flex-col gap-4 rounded-3xl border-2 border-play-line bg-white p-6 sm:max-w-md">
-          <DialogTitle className="text-xl font-black">
+        <DialogContent className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-6 sm:max-w-md">
+          <DialogTitle className="font-heading text-xl font-extrabold">
             Reset Password @{resetTarget?.username}
           </DialogTitle>
-          <DialogDescription className="text-sm font-bold text-play-ink-muted">
-            Buat password baru untuk <strong>{resetTarget?.name}</strong> (minimal 6 karakter).
+          <DialogDescription className="text-sm text-muted-foreground">
+            Buat password baru untuk <strong className="text-foreground">{resetTarget?.name}</strong> (minimal
+            6 karakter).
           </DialogDescription>
-          <input
-            type="text"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="Password baru (min. 6 karakter)"
-            className="h-12 w-full rounded-xl border-2 border-play-line bg-play-polar px-4 font-bold"
-          />
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="admin-reset-password" className="text-xs font-bold text-muted-foreground uppercase">
+              Password Baru
+            </Label>
+            <Input
+              id="admin-reset-password"
+              type="text"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Minimal 6 karakter"
+              className="h-11 rounded-xl bg-muted/50 px-3.5 text-sm font-semibold"
+            />
+          </div>
+          <div className="flex gap-2 pt-1">
             <PlayButton block onClick={() => setResetTarget(null)} disabled={resetting}>
               Batal
             </PlayButton>

@@ -4,14 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { toast } from "sonner";
-import { startTryoutAction } from "@/server/actions/tryout-actions";
-import { announceLimitedSession } from "@/features/start/limited-session-notice";
 import {
   AlertTriangle,
   BookOpen,
   ChartLine,
   CircleCheck,
   Gauge,
+  Home,
   ListOrdered,
   RotateCcw,
   Shuffle,
@@ -21,12 +20,16 @@ import {
 import { cn } from "cn";
 import { Mascot } from "@/components/mascot";
 import { SubjectIcon } from "@/components/subject-icon";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { PlayButton } from "@/components/ui/play-button";
+import { announceLimitedSession } from "@/features/start/limited-session-notice";
 import { TimeoutNotice } from "@/features/timer/timeout-notice";
 import { hasAnswerValue } from "@/features/tryout/answer-status";
 import { formatClock } from "@/lib/format";
 import { gradeAnswers } from "@/lib/tryout/grading";
 import { DIFFICULTY_LABEL, type QuestionOutcome, type TryoutReview, type TryoutScore } from "@/lib/tryout/types";
+import { startTryoutAction } from "@/server/actions/tryout-actions";
 import { ScoreBreakdown } from "./score-breakdown";
 import { ScoreComparison } from "./score-comparison";
 import { ScoreHero } from "./score-hero";
@@ -38,9 +41,9 @@ type ResultScreenProps = {
 };
 
 const STAT_TONE = {
-  green: "border-play-green bg-play-green-soft text-play-green-ink",
-  gold: "border-play-gold bg-play-gold-soft text-play-gold-ink",
-  blue: "border-play-blue bg-play-blue-soft text-play-blue-ink",
+  green: "border-play-green/60 bg-play-green-soft/60 text-play-green-ink",
+  gold: "border-play-gold/70 bg-play-gold-soft/60 text-play-gold-ink",
+  blue: "border-play-blue/60 bg-play-blue-soft/60 text-play-blue-ink",
 } as const;
 
 function StatCard({
@@ -56,8 +59,8 @@ function StatCard({
 }) {
   return (
     <li className={cn("flex flex-col overflow-hidden rounded-2xl border-2", STAT_TONE[tone])}>
-      <p className="py-1.5 text-center text-xs font-black tracking-[0.06em] uppercase">{label}</p>
-      <p className="m-0.5 mt-0 flex items-center justify-center gap-1.5 rounded-xl bg-white py-3 text-xl font-black tabular-nums sm:text-2xl">
+      <p className="py-1.5 text-center text-[11px] font-extrabold tracking-wider uppercase">{label}</p>
+      <p className="m-0.5 mt-0 flex items-center justify-center gap-1.5 rounded-xl bg-white py-3 font-heading text-lg font-extrabold tabular-nums sm:text-xl">
         <Icon aria-hidden="true" className="size-4 shrink-0 max-[359px]:hidden sm:size-5" />
         {value}
       </p>
@@ -103,6 +106,7 @@ export function ResultScreen({ review, timedOut }: ResultScreenProps) {
   const accuracy = answeredCount > 0 ? Math.round((result.correct / answeredCount) * 100) : 0;
   const cheatSubmitted = review.submitReason === "cheat_limit";
   const adminForced = review.submitReason === "admin_forced";
+  const celebrate = passed && !timedOut && !cheatSubmitted && !adminForced;
 
   const router = useRouter();
   const [retrying, startRetry] = useTransition();
@@ -126,55 +130,82 @@ export function ResultScreen({ review, timedOut }: ResultScreenProps) {
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center gap-6 px-4 py-10 text-center md:py-14">
-      <Mascot
-        mood={timedOut || cheatSubmitted || !passed ? "worried" : "proud"}
-        className="size-28 animate-bounce-in md:size-32"
-      />
+    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center gap-5 px-4 py-8 text-center sm:gap-6 sm:py-12">
+      {celebrate ? (
+        <div className="flex flex-col items-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/assets/award.gif"
+            alt="Piala prestasi"
+            width={112}
+            height={112}
+            className="size-24 rounded-2xl object-contain motion-reduce:hidden sm:size-28"
+          />
+          <Mascot mood="proud" className="hidden size-24 motion-reduce:block sm:size-28" />
+        </div>
+      ) : (
+        <Mascot
+          mood={timedOut || cheatSubmitted || !passed ? "worried" : "proud"}
+          className="size-24 animate-bounce-in sm:size-28"
+        />
+      )}
 
-      <div className="flex flex-col gap-1">
-        <h1 className="text-3xl font-black tracking-tight text-play-green-ink md:text-4xl">
+      <div className="flex flex-col gap-1.5">
+        <h1 className="font-heading text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
           {cheatSubmitted
-            ? "Dikumpulkan Otomatis!"
+            ? "Ujian Dikumpulkan Otomatis"
             : adminForced
-              ? "Dikumpulkan oleh Guru"
+              ? "Ujian Dihentikan oleh Guru"
               : timedOut
-                ? "Waktu habis!"
-                : "Tryout selesai!"}
+                ? "Waktu Pengerjaan Habis"
+                : passed
+                  ? "Hebat! Tryout Selesai"
+                  : "Tryout Selesai"}
         </h1>
+        <p className="text-sm text-muted-foreground sm:text-base">
+          {cheatSubmitted
+            ? "Batas 3x peringatan terlewati. Jawaban yang sudah terisi tetap tersimpan dan dinilai."
+            : passed
+              ? "Lihat pembahasan lengkap untuk memperkuat materi yang sudah kamu kuasai."
+              : "Jangan menyerah! Pelajari pembahasan di bawah lalu coba ulangi modul ini."}
+        </p>
       </div>
 
       {cheatSubmitted || adminForced ? (
-        <div
-          role="alert"
-          className="flex w-full items-start gap-3 rounded-2xl border-2 border-play-red bg-play-red-soft p-4 text-left text-sm font-bold text-play-red-ink"
+        <Alert
+          variant="destructive"
+          className="rounded-2xl border-2 border-play-red/60 bg-play-red-soft/70 p-4 text-left text-play-red-ink"
         >
-          <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-          <div>
-            <p className="font-black">
-              {cheatSubmitted
-                ? `Sesi dikumpulkan otomatis karena melewati batas 3x peringatan (${review.violationCount ?? 4} pelanggaran).`
-                : "Sesi ujian ini dihentikan dan dikumpulkan oleh Guru/Admin."}
-            </p>
-            <p className="mt-1">
-              Semua jawaban yang sudah kamu isi sebelum penutupan tetap tersimpan dan dinilai.
-            </p>
-          </div>
-        </div>
+          <AlertTriangle aria-hidden="true" className="size-5" />
+          <AlertTitle className="font-heading text-sm font-extrabold">
+            {cheatSubmitted
+              ? `Terdeteksi ${review.violationCount ?? 4} pelanggaran (melewati batas 3x)`
+              : "Sesi dikumpulkan oleh Guru / Admin"}
+          </AlertTitle>
+          <AlertDescription className="text-xs leading-relaxed text-play-red-ink/90 sm:text-sm">
+            Seluruh jawaban yang sudah kamu isi sebelum penutupan tetap tersimpan dan dinilai otomatis.
+          </AlertDescription>
+        </Alert>
       ) : null}
 
-      <ul aria-label="Pilihan tryout" className="flex flex-wrap justify-center gap-2">
-        <li className="inline-flex items-center gap-1.5 rounded-full bg-play-polar px-3 py-1.5 text-sm font-extrabold text-play-ink">
-          <SubjectIcon subjectId={review.subject.id} />
-          {review.subject.name}
+      <ul aria-label="Informasi modul" className="flex flex-wrap justify-center gap-2">
+        <li>
+          <Badge variant="secondary" className="h-7 gap-1.5 rounded-full px-3 text-xs font-bold">
+            <SubjectIcon subjectId={review.subject.id} className="size-3.5" />
+            {review.subject.name}
+          </Badge>
         </li>
-        <li className="inline-flex items-center gap-1.5 rounded-full bg-play-polar px-3 py-1.5 text-sm font-extrabold text-play-ink">
-          <Gauge aria-hidden="true" className="size-4" />
-          {DIFFICULTY_LABEL[review.difficulty]}
+        <li>
+          <Badge variant="secondary" className="h-7 gap-1.5 rounded-full px-3 text-xs font-bold">
+            <Gauge aria-hidden="true" className="size-3.5" />
+            {DIFFICULTY_LABEL[review.difficulty]}
+          </Badge>
         </li>
-        <li className="inline-flex items-center gap-1.5 rounded-full bg-play-polar px-3 py-1.5 text-sm font-extrabold text-play-ink">
-          <ListOrdered aria-hidden="true" className="size-4" />
-          {review.questions.length} soal
+        <li>
+          <Badge variant="secondary" className="h-7 gap-1.5 rounded-full px-3 text-xs font-bold">
+            <ListOrdered aria-hidden="true" className="size-3.5" />
+            {review.questions.length} soal
+          </Badge>
         </li>
       </ul>
 
@@ -191,7 +222,7 @@ export function ResultScreen({ review, timedOut }: ResultScreenProps) {
 
       <ScoreHero score={result.score} ready={ready} />
 
-      <ul aria-label="Ringkasan" className="grid w-full grid-cols-3 gap-2 sm:gap-3">
+      <ul aria-label="Ringkasan hasil" className="grid w-full grid-cols-3 gap-2 sm:gap-3">
         <StatCard
           tone="green"
           label="Terjawab"
@@ -215,35 +246,36 @@ export function ResultScreen({ review, timedOut }: ResultScreenProps) {
       ) : null}
 
       <nav aria-label="Langkah berikutnya" className="flex w-full flex-col gap-3">
-        <PlayButton tone="green" block asChild>
+        <PlayButton tone="green" size="lg" block asChild>
           <Link href={`/tryout/${review.sessionId}/pembahasan`}>
             <BookOpen aria-hidden="true" />
-            Lihat pembahasan & analisis jawaban
+            Lihat Pembahasan &amp; Analisis Jawaban
           </Link>
         </PlayButton>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <PlayButton block onClick={retry} disabled={retrying}>
+            <RotateCcw aria-hidden="true" />
+            Kerjakan Ulang Modul
+          </PlayButton>
           <PlayButton block asChild>
             <Link href="/nilai">
               <ChartLine aria-hidden="true" />
-              Riwayat nilai
+              Riwayat Nilai
             </Link>
-          </PlayButton>
-          <PlayButton block onClick={retry} disabled={retrying}>
-            <RotateCcw aria-hidden="true" />
-            Kerjakan ulang modul ini
           </PlayButton>
         </div>
         <PlayButton block asChild>
           <Link href="/mulai">
             <Shuffle aria-hidden="true" />
-            Pilih modul mapel lain
+            Pilih Modul Mapel Lain
           </Link>
         </PlayButton>
         <Link
           href="/"
-          className="self-center rounded-md px-2 py-1 font-black text-play-blue-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-play-ink"
+          className="inline-flex items-center justify-center gap-1.5 self-center rounded-lg px-3 py-1.5 text-sm font-bold text-play-blue-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          Kembali ke beranda
+          <Home aria-hidden="true" className="size-4" />
+          Kembali ke Beranda
         </Link>
       </nav>
     </main>

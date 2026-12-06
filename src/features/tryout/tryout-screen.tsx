@@ -2,9 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Keyboard, Send, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Keyboard, PenLine, Send, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { PlayButton } from "@/components/ui/play-button";
+import { Textarea } from "@/components/ui/textarea";
 import { TimeWarningBanner } from "@/features/timer/time-warning-banner";
 import { TimerChip } from "@/features/timer/timer-chip";
 import { getTimerLevel } from "@/features/timer/timer-level";
@@ -19,6 +24,7 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { ProctorOverlays, ProctorStatusBanner } from "@/features/proctoring/proctor-overlays";
 import { useExamProctor } from "@/features/proctoring/use-exam-proctor";
+import { parseAnswerSegments } from "@/lib/tryout/smart-grader";
 import type { AnswerState, SubmitReason, TryoutSession } from "@/lib/tryout/types";
 import { countAnswers, getOptionLetter, getQuestionStatus, hasAnswerValue } from "./answer-status";
 import { FlagToggle } from "./flag-toggle";
@@ -27,6 +33,7 @@ import { OptionList } from "./option-list";
 import { QuestionView } from "./question-view";
 import { StatusBadge } from "./status-badge";
 import { submitTryout } from "./mock-api";
+import { TextSizeControl, useFontScale } from "./text-size-control";
 import { TimeUpOverlay } from "./time-up-overlay";
 import { SubmitDialog } from "./submit-dialog";
 import { TryoutFooter } from "./tryout-footer";
@@ -344,10 +351,12 @@ export function TryoutScreen({ session, saved }: TryoutScreenProps) {
     pickByIndex,
   );
 
+  const { scale: fontScale, setScale: setFontScale } = useFontScale();
   const wordCount = textAnswer.trim() ? textAnswer.trim().split(/\s+/).length : 0;
+  const segments = qType === "esai" && textAnswer.trim() ? parseAnswerSegments(textAnswer) : null;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-white text-play-ink">
+    <div data-font-scale={fontScale} className="flex min-h-dvh flex-col bg-muted/30 text-foreground">
       <TryoutTopBar
         answered={counts.answered}
         total={total}
@@ -359,9 +368,9 @@ export function TryoutScreen({ session, saved }: TryoutScreenProps) {
             onClick={() => (examMode ? setSubmitOpen(true) : setExitOpen(true))}
             aria-label={examMode ? "Kumpulkan ujian" : "Keluar dari tryout"}
             aria-haspopup="dialog"
-            className="inline-flex size-12 items-center justify-center rounded-lg text-play-ink-muted transition-colors hover:bg-play-polar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-play-ink"
+            className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-11"
           >
-            <X aria-hidden="true" className="size-7" />
+            <X aria-hidden="true" className="size-5 sm:size-6" />
           </button>
         }
       />
@@ -377,7 +386,7 @@ export function TryoutScreen({ session, saved }: TryoutScreenProps) {
 
       <TimeWarningBanner level={getTimerLevel(remaining)} />
 
-      <main className="mx-auto grid w-full max-w-[1080px] flex-1 items-start gap-8 px-4 pt-4 pb-8 md:px-8 md:pt-6 md:pb-12 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-12">
+      <main className="mx-auto grid w-full max-w-[1100px] flex-1 items-start gap-6 px-3.5 pt-4 pb-8 sm:px-5 md:px-8 md:pt-6 md:pb-10 lg:grid-cols-[minmax(0,1fr)_310px] lg:gap-8">
         <QuestionView
           key={question.id}
           question={question}
@@ -385,6 +394,7 @@ export function TryoutScreen({ session, saved }: TryoutScreenProps) {
           subjectId={session.subject.id}
           subjectName={session.subject.name}
           difficulty={session.difficulty}
+          controls={<TextSizeControl scale={fontScale} onChange={setFontScale} />}
           badges={
             <StatusBadge
               status={getQuestionStatus(currentAnswer)}
@@ -392,15 +402,18 @@ export function TryoutScreen({ session, saved }: TryoutScreenProps) {
             />
           }
           footnote={
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               {qType === "pg" ? (
-                <p className="hidden items-center gap-2 text-sm font-bold text-play-ink-muted md:flex">
+                <p className="hidden items-center gap-1.5 text-xs font-medium text-muted-foreground md:flex">
                   <Keyboard aria-hidden="true" className="size-4" />
-                  Tip: tekan A–D atau 1–4 di keyboard untuk memilih jawaban
+                  Pintasan keyboard: tekan A–D atau 1–4 untuk memilih jawaban.
                 </p>
               ) : (
-                <p className="text-sm font-bold text-play-ink-muted">
-                  {wordCount} kata · Tulis dengan kalimat jelas (gunakan titik & koma untuk memisahkan poin).
+                <p className="text-xs font-medium text-muted-foreground">
+                  {wordCount} kata
+                  {segments
+                    ? ` · ${segments.sentences.length} kalimat · ${segments.clauses.length} bagian terdeteksi`
+                    : ""}
                 </p>
               )}
               {serverBacked ? <SaveStatusText status={autosave.status} onRetry={autosave.retry} /> : null}
@@ -410,34 +423,63 @@ export function TryoutScreen({ session, saved }: TryoutScreenProps) {
           {qType === "pg" ? (
             <OptionList question={question} selectedOptionId={selectedOptionId} onSelect={selectAnswer} />
           ) : qType === "isian" ? (
-            <div className="flex flex-col gap-2">
-              <label htmlFor={`answer-${question.id}`} className="text-sm font-black text-play-ink-muted uppercase">
-                Jawaban Isian Singkat
-              </label>
-              <input
-                id={`answer-${question.id}`}
-                type="text"
-                value={textAnswer}
-                onChange={(event) => changeTextAnswer(event.target.value)}
-                placeholder="Ketik jawaban singkatmu di sini…"
-                autoComplete="off"
-                className="h-14 w-full rounded-2xl border-2 border-b-4 border-play-line bg-play-polar px-4 text-lg font-bold text-play-ink transition-colors outline-none placeholder:font-semibold placeholder:text-play-ink-faint focus-visible:border-play-blue focus-visible:bg-white"
-              />
-            </div>
+            <Card className="rounded-2xl border-2 border-border bg-card py-4 shadow-2xs ring-0">
+              <CardContent className="flex flex-col gap-2.5 px-4 sm:px-5">
+                <Label
+                  htmlFor={`answer-${question.id}`}
+                  className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-muted-foreground uppercase"
+                >
+                  <PenLine aria-hidden="true" className="size-3.5 text-play-blue-ink" />
+                  Jawaban Isian Singkat
+                </Label>
+                <Input
+                  id={`answer-${question.id}`}
+                  type="text"
+                  value={textAnswer}
+                  onChange={(event) => changeTextAnswer(event.target.value)}
+                  placeholder="Ketik jawaban singkatmu di sini…"
+                  autoComplete="off"
+                  className="h-12 rounded-xl border-2 border-play-line bg-play-polar/60 px-3.5 text-[var(--text-option)] font-semibold text-foreground placeholder:font-normal placeholder:text-muted-foreground focus-visible:border-play-blue focus-visible:bg-white sm:h-13 sm:px-4"
+                />
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Tulis jawaban inti dengan jelas (angka, istilah, atau frasa singkat). Huruf besar/kecil dan
+                  tanda baca tidak mempengaruhi penilaian.
+                </p>
+              </CardContent>
+            </Card>
           ) : (
-            <div className="flex flex-col gap-2">
-              <label htmlFor={`answer-${question.id}`} className="text-sm font-black text-play-ink-muted uppercase">
-                Jawaban Esai / Uraian (Dinilai Cerdas Per Kata & Per Kalimat)
-              </label>
-              <textarea
-                id={`answer-${question.id}`}
-                rows={5}
-                value={textAnswer}
-                onChange={(event) => changeTextAnswer(event.target.value)}
-                placeholder="Tulis jawabanmu secara lengkap dan berurutan. Pisahkan langkah atau kalimat dengan tanda titik (.), koma (,), atau baris baru…"
-                className="w-full rounded-2xl border-2 border-b-4 border-play-line bg-play-polar p-4 text-base leading-relaxed font-bold text-play-ink transition-colors outline-none placeholder:font-semibold placeholder:text-play-ink-faint focus-visible:border-play-blue focus-visible:bg-white sm:text-lg"
-              />
-            </div>
+            <Card className="rounded-2xl border-2 border-border bg-card py-4 shadow-2xs ring-0">
+              <CardContent className="flex flex-col gap-2.5 px-4 sm:px-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label
+                    htmlFor={`answer-${question.id}`}
+                    className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-muted-foreground uppercase"
+                  >
+                    <PenLine aria-hidden="true" className="size-3.5 text-play-blue-ink" />
+                    Jawaban Esai / Uraian
+                  </Label>
+                  <Badge
+                    variant="secondary"
+                    className="h-6 rounded-full bg-play-blue-soft px-2.5 text-[11px] font-bold text-play-blue-ink"
+                  >
+                    <Sparkles aria-hidden="true" className="size-3" />
+                    Dinilai Cerdas (&gt; 60% Benar)
+                  </Badge>
+                </div>
+                <Textarea
+                  id={`answer-${question.id}`}
+                  rows={5}
+                  value={textAnswer}
+                  onChange={(event) => changeTextAnswer(event.target.value)}
+                  placeholder="Tulis jawabanmu secara lengkap dan berurutan. Gunakan titik (.), koma (,), atau baris baru untuk memisahkan setiap poin jawaban…"
+                  className="min-h-36 rounded-xl border-2 border-play-line bg-play-polar/60 p-3.5 text-[var(--text-option)] leading-[1.65] font-medium text-foreground placeholder:font-normal placeholder:text-muted-foreground focus-visible:border-play-blue focus-visible:bg-white sm:p-4"
+                />
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Sistem menganalisis kata kunci dan urutan kalimatmu secara otomatis. Semakin lengkap poin yang
+                  kamu jelaskan, semakin tinggi persentase kesesuaiannya.
+                </p>
+              </CardContent>
+            </Card>
           )}
         </QuestionView>
 
@@ -446,11 +488,11 @@ export function TryoutScreen({ session, saved }: TryoutScreenProps) {
           answers={answers}
           currentIndex={currentIndex}
           onSelect={goTo}
-          className="hidden lg:sticky lg:top-28 lg:flex"
+          className="hidden lg:sticky lg:top-24 lg:flex"
           action={
             <PlayButton tone="blue" block onClick={() => setSubmitOpen(true)}>
               <Send aria-hidden="true" />
-              Kumpulkan
+              Kumpulkan Ujian
             </PlayButton>
           }
         />
@@ -463,7 +505,7 @@ export function TryoutScreen({ session, saved }: TryoutScreenProps) {
               aria-label="Soal sebelumnya"
               disabled={isFirst}
               onClick={() => goTo(currentIndex - 1)}
-              className="max-sm:w-[52px] max-sm:px-0"
+              className="max-sm:w-12 max-sm:px-0"
             >
               <ArrowLeft aria-hidden="true" />
               <span className="max-sm:hidden">Sebelumnya</span>

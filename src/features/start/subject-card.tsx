@@ -1,6 +1,7 @@
 "use client";
 
 import { SubjectIcon } from "@/components/subject-icon";
+import { Badge } from "@/components/ui/badge";
 import type { Difficulty, QuestionType, Subject } from "@/lib/tryout/types";
 import { ChoiceCard } from "./choice-card";
 
@@ -18,35 +19,52 @@ export function SubjectCard({ subject }: { subject: SubjectOption }) {
   const esai = subject.typeCounts?.esai ?? 0;
 
   return (
-    <ChoiceCard value={subject.id} disabled={total === 0} className="items-start">
+    <ChoiceCard
+      value={subject.id}
+      disabled={total === 0}
+      className="anim-hover-lift items-start gap-3.5 p-4"
+    >
       <SubjectIcon subjectId={subject.id} tile />
-      <span className="flex min-w-0 flex-col gap-1">
-        <span className="text-lg leading-tight font-black group-data-[state=checked]:text-play-blue-ink">
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="font-heading text-base leading-snug font-extrabold text-foreground group-data-[state=checked]:text-play-blue-ink sm:text-lg">
           {subject.name}
         </span>
-        <span className="text-sm leading-snug font-bold text-play-ink-muted">{subject.description}</span>
-        <span className="mt-1 flex flex-wrap gap-1.5">
+        <span className="line-clamp-3 text-xs leading-relaxed font-normal text-muted-foreground sm:text-[13px]">
+          {subject.description}
+        </span>
+        <span className="mt-0.5 flex flex-wrap gap-1.5">
           {total === 0 ? (
-            <span className="text-xs font-black text-play-ink-muted uppercase">Soal segera hadir</span>
+            <Badge variant="secondary" className="h-5 text-[11px] font-bold uppercase">
+              Segera hadir
+            </Badge>
           ) : (
             <>
-              <span className="rounded-full bg-play-blue-soft px-2.5 py-0.5 text-xs font-black text-play-blue-ink">
+              <Badge className="h-5 rounded-full bg-play-blue-soft px-2 text-[11px] font-extrabold text-play-blue-ink">
                 {total} Soal
-              </span>
+              </Badge>
               {pg > 0 ? (
-                <span className="rounded-full bg-play-polar px-2 py-0.5 text-xs font-extrabold text-play-ink-muted group-data-[state=checked]:bg-white">
+                <Badge
+                  variant="secondary"
+                  className="h-5 rounded-full px-2 text-[11px] font-semibold group-data-[state=checked]:bg-white"
+                >
                   {pg} PG
-                </span>
+                </Badge>
               ) : null}
               {isian > 0 ? (
-                <span className="rounded-full bg-play-polar px-2 py-0.5 text-xs font-extrabold text-play-ink-muted group-data-[state=checked]:bg-white">
+                <Badge
+                  variant="secondary"
+                  className="h-5 rounded-full px-2 text-[11px] font-semibold group-data-[state=checked]:bg-white"
+                >
                   {isian} Isian
-                </span>
+                </Badge>
               ) : null}
               {esai > 0 ? (
-                <span className="rounded-full bg-play-polar px-2 py-0.5 text-xs font-extrabold text-play-ink-muted group-data-[state=checked]:bg-white">
+                <Badge
+                  variant="secondary"
+                  className="h-5 rounded-full px-2 text-[11px] font-semibold group-data-[state=checked]:bg-white"
+                >
                   {esai} Esai
-                </span>
+                </Badge>
               ) : null}
             </>
           )}

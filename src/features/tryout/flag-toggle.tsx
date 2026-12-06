@@ -7,7 +7,7 @@ export function FlagToggle({ pressed, onToggle }: { pressed: boolean; onToggle: 
     <PlayButton
       aria-pressed={pressed}
       onClick={onToggle}
-      className="max-sm:px-4"
+      className="max-sm:px-3.5"
       title={pressed ? "Hapus tanda ragu-ragu" : "Tandai soal ini untuk dicek ulang"}
     >
       <Flag aria-hidden="true" className={pressed ? "fill-current" : undefined} />

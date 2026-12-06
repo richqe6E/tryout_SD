@@ -4,8 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Mascot } from "@/components/mascot";
+import { Badge } from "@/components/ui/badge";
 import { PlayButton } from "@/components/ui/play-button";
 import { useSubmittedAnswers } from "@/features/result/use-submitted-answers";
+import { TextSizeControl, useFontScale } from "@/features/tryout/text-size-control";
 import { gradeAnswers } from "@/lib/tryout/grading";
 import type { QuestionOutcome, TryoutReview } from "@/lib/tryout/types";
 import {
@@ -16,13 +18,20 @@ import {
 import { ReviewQuestionCard } from "./review-question-card";
 
 const EMPTY_MESSAGE: Record<Exclude<ReviewFilter, "semua">, { title: string; body: string }> = {
-  salah: { title: "Tidak ada jawaban yang salah", body: "Hebat! Semua soal yang kamu jawab sudah tepat." },
-  kosong: { title: "Semua soal sudah dijawab", body: "Tidak ada soal yang terlewat. Mantap!" },
+  salah: {
+    title: "Tidak ada jawaban yang salah",
+    body: "Hebat! Semua soal yang kamu jawab pada sesi ini sudah tepat.",
+  },
+  kosong: {
+    title: "Semua soal sudah dijawab",
+    body: "Mantap! Tidak ada satu pun soal yang terlewat.",
+  },
 };
 
-/** Halaman pembahasan: soal, kunci, jawaban siswa, analisis cerdas (>60%), dan penjelasan. */
+/** Halaman pembahasan: soal, kunci, jawaban siswa, analisis cerdas (>60%), dan penjelasan terstruktur. */
 export function ReviewScreen({ review }: { review: TryoutReview }) {
   const { ready, submission } = useSubmittedAnswers(review.sessionId);
+  const { scale: fontScale, setScale: setFontScale } = useFontScale();
   const answers = submission?.answers ?? review.answers;
   const fallback = gradeAnswers(review.questions, answers);
 
@@ -63,38 +72,51 @@ export function ReviewScreen({ review }: { review: TryoutReview }) {
       : review.questions.filter((question) => outcomes[question.id] === filter);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-white text-play-ink">
-      <header className="scroll-edge sticky top-0 z-20 border-b-2 border-transparent bg-white">
-        <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-4 py-3 md:px-8 md:py-4">
-          <Link
-            href={`/tryout/${review.sessionId}/hasil`}
-            aria-label="Kembali ke hasil"
-            className="inline-flex size-12 shrink-0 items-center justify-center rounded-lg text-play-ink-muted transition-colors hover:bg-play-polar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-play-ink"
-          >
-            <ArrowLeft aria-hidden="true" className="size-6" />
-          </Link>
-          <div className="min-w-0">
-            <h1 className="truncate text-2xl font-black tracking-tight md:text-3xl">Pembahasan</h1>
-            <p className="truncate text-sm font-bold text-play-ink-muted">
-              {review.title}
-              {ready ? (
-                <span className="max-sm:hidden">
-                  {` · ${correct} benar · ${wrong} salah · ${empty} kosong`}
-                </span>
-              ) : null}
-            </p>
+    <div data-font-scale={fontScale} className="flex min-h-dvh flex-col bg-muted/30 text-foreground">
+      <header className="scroll-edge sticky top-0 z-20 border-b border-border/80 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5 sm:py-3 md:px-8">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Link
+              href={`/tryout/${review.sessionId}/hasil`}
+              aria-label="Kembali ke hasil"
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-11"
+            >
+              <ArrowLeft aria-hidden="true" className="size-5 sm:size-6" />
+            </Link>
+            <div className="min-w-0">
+              <h1 className="truncate font-heading text-lg font-extrabold tracking-tight sm:text-2xl">
+                Pembahasan Soal
+              </h1>
+              <p className="truncate text-xs font-medium text-muted-foreground sm:text-sm">
+                {review.title}
+              </p>
+            </div>
           </div>
+          <TextSizeControl scale={fontScale} onChange={setFontScale} />
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 pt-2 pb-12 md:px-8">
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-3.5 pt-4 pb-12 sm:px-5 md:px-8">
         {ready ? (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <ReviewFilterBar value={filter} counts={counts} onChange={setFilter} />
-              <p aria-live="polite" className="text-sm font-bold text-play-ink-muted">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-2xs sm:p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge className="h-6 rounded-full bg-play-green-soft px-2.5 text-xs font-bold text-play-green-ink">
+                  {correct} Benar
+                </Badge>
+                <Badge className="h-6 rounded-full bg-play-red-soft px-2.5 text-xs font-bold text-play-red-ink">
+                  {wrong} Salah
+                </Badge>
+                <Badge variant="secondary" className="h-6 rounded-full px-2.5 text-xs font-bold">
+                  {empty} Kosong
+                </Badge>
+              </div>
+              <p aria-live="polite" className="text-xs font-medium text-muted-foreground sm:text-sm">
                 Menampilkan {visible.length} dari {review.questions.length} soal
               </p>
+              <div className="w-full">
+                <ReviewFilterBar value={filter} counts={counts} onChange={setFilter} />
+              </div>
             </div>
 
             {visible.length > 0 ? (
@@ -113,10 +135,14 @@ export function ReviewScreen({ review }: { review: TryoutReview }) {
                 );
               })
             ) : filter !== "semua" ? (
-              <section className="flex flex-col items-center gap-4 rounded-2xl border-2 border-play-line px-6 py-12 text-center">
+              <section className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-card px-6 py-12 text-center shadow-2xs">
                 <Mascot mood="proud" className="size-24" />
-                <h2 className="text-2xl font-black">{EMPTY_MESSAGE[filter].title}</h2>
-                <p className="text-lg font-bold text-play-ink-muted">{EMPTY_MESSAGE[filter].body}</p>
+                <h2 className="font-heading text-xl font-extrabold sm:text-2xl">
+                  {EMPTY_MESSAGE[filter].title}
+                </h2>
+                <p className="max-w-sm text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  {EMPTY_MESSAGE[filter].body}
+                </p>
                 <PlayButton onClick={() => setFilter("semua")}>Lihat semua soal</PlayButton>
               </section>
             ) : null}
@@ -124,7 +150,7 @@ export function ReviewScreen({ review }: { review: TryoutReview }) {
         ) : (
           <div aria-busy="true" aria-label="Memuat pembahasan" className="flex flex-col gap-4">
             {Array.from({ length: 3 }, (_, index) => (
-              <div key={index} className="h-80 animate-pulse rounded-2xl bg-play-polar" />
+              <div key={index} className="h-72 animate-pulse rounded-2xl bg-card ring-1 ring-border" />
             ))}
           </div>
         )}

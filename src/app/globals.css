@@ -23,20 +23,27 @@
   --color-play-gold-shade: #e0a800;
   --color-play-gold-soft: #fff5d3;
   --color-play-gold-ink: #8a5a00;
-  --color-play-ink: #4b4b4b;
-  --color-play-ink-muted: #6b6b6b;
-  --color-play-ink-faint: #afafaf;
-  --color-play-line: #e5e5e5;
-  --color-play-polar: #f7f7f7;
+  --color-play-ink: #2b3440;
+  --color-play-ink-muted: #5b6676;
+  --color-play-ink-faint: #98a2b3;
+  --color-play-line: #e4e7ec;
+  --color-play-polar: #f6f8fa;
   --color-play-snow: #ffffff;
+  /* Warna tambahan agar 6 mata pelajaran masing-masing punya identitas unik */
+  --color-subject-purple-soft: #f3e8ff;
+  --color-subject-purple-ink: #6b21a8;
+  --color-subject-teal-soft: #ccfbf1;
+  --color-subject-teal-ink: #0f766e;
+  --color-subject-rose-soft: #ffe4e6;
+  --color-subject-rose-ink: #be123c;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-nunito), ui-rounded, "Segoe UI", system-ui, sans-serif;
+  --font-sans: var(--font-inter), "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, monospace;
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-jakarta), var(--font-inter), system-ui, sans-serif;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -134,24 +141,42 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #4b4b4b;
+  --foreground: #2b3440;
   --card: #ffffff;
-  --card-foreground: #4b4b4b;
+  --card-foreground: #2b3440;
   --popover: #ffffff;
-  --popover-foreground: #4b4b4b;
+  --popover-foreground: #2b3440;
   --primary: #43a000;
   --primary-foreground: #ffffff;
-  --secondary: #f7f7f7;
-  --secondary-foreground: #4b4b4b;
-  --muted: #f7f7f7;
-  --muted-foreground: #6b6b6b;
+  --secondary: #f6f8fa;
+  --secondary-foreground: #2b3440;
+  --muted: #f6f8fa;
+  --muted-foreground: #5b6676;
   --accent: #ddf4ff;
   --accent-foreground: #0b6a9e;
-  --destructive: #b42323;
-  --border: #e5e5e5;
-  --input: #e5e5e5;
+  --destructive: #c62828;
+  --destructive-foreground: #ffffff;
+  --border: #e4e7ec;
+  --input: #d0d5dd;
   --ring: #1cb0f6;
   --radius: 1rem;
+
+  /* Skala huruf bacaan & soal fluida di semua device (bisa disesuaikan A- / A / A+) */
+  --text-reading: clamp(0.875rem, 0.84rem + 0.25vw, 1rem);
+  --text-question: clamp(1rem, 0.94rem + 0.38vw, 1.2rem);
+  --text-option: clamp(0.9375rem, 0.9rem + 0.25vw, 1.0625rem);
+}
+
+[data-font-scale="sm"] {
+  --text-reading: clamp(0.8125rem, 0.78rem + 0.2vw, 0.925rem);
+  --text-question: clamp(0.9375rem, 0.88rem + 0.3vw, 1.075rem);
+  --text-option: clamp(0.875rem, 0.84rem + 0.2vw, 0.975rem);
+}
+
+[data-font-scale="lg"] {
+  --text-reading: clamp(1rem, 0.96rem + 0.3vw, 1.15rem);
+  --text-question: clamp(1.125rem, 1.05rem + 0.45vw, 1.375rem);
+  --text-option: clamp(1.0625rem, 1rem + 0.3vw, 1.2rem);
 }
 
 @layer base {
@@ -160,6 +185,14 @@
   }
   body {
     @apply bg-background text-foreground;
+    line-height: 1.6;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.02em;
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
@@ -179,6 +212,40 @@
     transform: translateY(2px);
     border-bottom-width: 2px;
     margin-bottom: 2px;
+  }
+
+  /* Micro-interactions ringan (dari D:\Asset Webside dan aplikasi\animations\micro-interactions.css) */
+  .anim-fade-up {
+    animation: fade-up-soft 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .anim-hover-lift {
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease,
+      border-color 0.2s ease,
+      background-color 0.2s ease;
+  }
+  .anim-hover-lift:hover {
+    transform: translateY(-2px);
+  }
+  .anim-hover-scale {
+    transition:
+      transform 0.18s ease,
+      opacity 0.18s ease;
+  }
+  .anim-hover-scale:hover {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes fade-up-soft {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
