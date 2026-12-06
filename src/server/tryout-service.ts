@@ -1,18 +1,22 @@
 import "server-only";
 
-import { TransactionRollbackError, and, eq, isNotNull, isNull, lt } from "drizzle-orm";
+import { TransactionRollbackError, and, desc, eq, isNotNull, isNull, lt } from "drizzle-orm";
 import { SESSION_LIMITS, validateSessionSize } from "@/lib/tryout/limits";
-import type { AnswerState, Difficulty, TryoutScore } from "@/lib/tryout/types";
+import type { AnswerState, Difficulty, SubmitReason, TryoutScore } from "@/lib/tryout/types";
 import { pickQuestions } from "@/server/question-picker";
 import {
   getAnswerKey,
   getSavedAnswers,
-  markAnswerCorrectness,
+  persistAnswerGrading,
   scoreAgainstKey,
   type AnswerKeyEntry,
 } from "@/server/scoring-service";
 import { db } from "@/db";
-import { answers, options, sessionQuestions, subjects, tryoutSessions } from "@/db/schema";
+import { answers, options, proctoringEvents, sessionQuestions, subjects, tryoutSessions } from "@/db/schema";
+
+/** Maksimal peringatan sebelum ujian dikumpulkan otomatis pada pelanggaran berikutnya (ke-4). */
+export const MAX_PROCTOR_WARNINGS = 3;
+const PROCTOR_DEDUPE_MS = 2000;
 
 /** Toleransi keterlambatan jaringan setelah batas waktu (detik). */
 const DEADLINE_GRACE_SECONDS = 5;
@@ -78,14 +82,14 @@ export type SaveAnswerInput = {
   sessionId: string;
   questionId: string;
   selectedOptionId: string | null;
+  textAnswer?: string | null;
   isFlagged: boolean;
   /** Nomor soal yang sedang dibuka (untuk dilanjutkan nanti). */
   lastOrderNumber?: number;
 };
 
 /**
- * Simpan (upsert) jawaban satu soal. Memastikan soal termasuk sesi ini dan
- * pilihan memang milik soal tersebut, sehingga klien tidak bisa menyisipkan data asing.
+ * Simpan (upsert) jawaban satu soal (PG, Isian Singkat, atau Esai/Uraian).
  */
 export async function saveAnswer(userId: string, input: SaveAnswerInput) {
   const session = await requireOwnedSession(input.sessionId, userId);
@@ -102,6 +106,13 @@ export async function saveAnswer(userId: string, input: SaveAnswerInput) {
     if (!option) throw new TryoutServiceError("invalid", "Pilihan jawaban tidak valid untuk soal ini.");
   }
 
+  const normalizedText =
+    input.textAnswer === undefined
+      ? undefined
+      : input.textAnswer === null
+        ? null
+        : input.textAnswer.slice(0, 4000);
+
   const savedAt = new Date();
   await db.transaction(async (tx) => {
     await tx
@@ -110,16 +121,25 @@ export async function saveAnswer(userId: string, input: SaveAnswerInput) {
         sessionId: session.id,
         questionId: input.questionId,
         selectedOptionId: input.selectedOptionId,
+        textAnswer: normalizedText ?? null,
         isFlagged: input.isFlagged,
         answeredAt: savedAt,
       })
       .onConflictDoUpdate({
         target: [answers.sessionId, answers.questionId],
-        set: { selectedOptionId: input.selectedOptionId, isFlagged: input.isFlagged, answeredAt: savedAt },
+        set: {
+          selectedOptionId: input.selectedOptionId,
+          ...(normalizedText !== undefined ? { textAnswer: normalizedText } : {}),
+          isFlagged: input.isFlagged,
+          answeredAt: savedAt,
+        },
       });
     await tx
       .update(tryoutSessions)
-      .set({ lastOrderNumber: input.lastOrderNumber ?? membership.orderNumber })
+      .set({
+        lastOrderNumber: input.lastOrderNumber ?? membership.orderNumber,
+        lastHeartbeatAt: savedAt,
+      })
       .where(eq(tryoutSessions.id, session.id));
   });
 
@@ -190,13 +210,15 @@ async function saveAnswerSnapshot(
       answer.selectedOptionId && entry.optionIds.includes(answer.selectedOptionId)
         ? answer.selectedOptionId
         : null;
+    const textAnswer =
+      typeof answer.textAnswer === "string" ? answer.textAnswer.slice(0, 4000) : null;
     const isFlagged = Boolean(answer.isFlagged);
     await db
       .insert(answers)
-      .values({ sessionId, questionId, selectedOptionId, isFlagged, answeredAt: now })
+      .values({ sessionId, questionId, selectedOptionId, textAnswer, isFlagged, answeredAt: now })
       .onConflictDoUpdate({
         target: [answers.sessionId, answers.questionId],
-        set: { selectedOptionId, isFlagged, answeredAt: now },
+        set: { selectedOptionId, textAnswer, isFlagged, answeredAt: now },
       });
   }
 }
@@ -286,7 +308,7 @@ export async function resumeSession(userId: string, sessionId: string): Promise<
 
 export type SubmitInput = {
   sessionId: string;
-  reason: "manual" | "timeout";
+  reason: SubmitReason;
   /** Snapshot jawaban terakhir dari klien (menutup celah autosave yang belum terkirim). */
   answers?: Record<string, AnswerState>;
 };
@@ -369,18 +391,25 @@ export async function submitSession(userId: string, input: SubmitInput): Promise
 
   const finishedAt = new Date();
   const usedSeconds = usedSecondsAt(session, finishedAt, late);
+  const resolvedReason: SubmitReason =
+    input.reason === "cheat_limit" || input.reason === "admin_forced"
+      ? input.reason
+      : late || (input.reason === "timeout" && timeIsUp(session, finishedAt))
+        ? "timeout"
+        : "manual";
+
   const finished = await db
     .transaction(async (tx) => {
-      await markAnswerCorrectness(session.id, tx);
-      // Hanya sesi yang masih berjalan yang ditutup: pengumpulan bersamaan (mis. cron dan
-      // pengguna) tidak menimpa hasil yang sudah tersimpan.
+      // Pastikan setiap soal punya baris di `answers` (untuk simpan similarity/earnedPoints) atau update yang ada.
+      await persistAnswerGrading(session.id, result, tx);
+      // Hanya sesi yang masih berjalan yang ditutup: pengumpulan bersamaan tidak menimpa hasil.
       const [row] = await tx
         .update(tryoutSessions)
         .set({
           status: "selesai",
           finishedAt,
-          submitReason:
-            late || (input.reason === "timeout" && timeIsUp(session, finishedAt)) ? "timeout" : "manual",
+          submitReason: resolvedReason,
+          cheatFlagged: session.cheatFlagged || resolvedReason === "cheat_limit",
           score: result.score,
           correctCount: result.correct,
           wrongCount: result.wrong,
@@ -418,6 +447,9 @@ export type StartSessionInput = {
   difficulty: Difficulty;
   questionCount?: number;
   durationSeconds?: number;
+  fullModule?: boolean;
+  examMode?: boolean;
+  deviceInfo?: string;
 };
 
 export type StartedSession = {
@@ -450,17 +482,17 @@ export async function startSession(userId: string, input: StartSessionInput): Pr
   const firstError = sizeErrors.questionCount ?? sizeErrors.durationSeconds;
   if (firstError) throw new TryoutServiceError("invalid", firstError, sizeErrors);
 
-  // Soal yang belum pernah dikerjakan didahulukan, lalu diacak (lihat question-picker).
   const picked = await pickQuestions({
     userId,
     subjectId: subject.id,
     difficulty: input.difficulty,
     count,
+    fullModule: input.fullModule ?? false,
   });
   if (picked.length === 0) {
     throw new TryoutServiceError(
       "unavailable",
-      `Soal ${subject.name} tingkat ${input.difficulty} belum tersedia. Coba tingkat lain.`,
+      `Soal ${subject.name} belum tersedia untuk pilihan ini.`,
     );
   }
 
@@ -479,6 +511,9 @@ export async function startSession(userId: string, input: StartSessionInput): Pr
         durationSeconds,
         startedAt,
         deadlineAt,
+        lastHeartbeatAt: startedAt,
+        examMode: input.examMode ?? true,
+        deviceInfo: input.deviceInfo?.slice(0, 240) ?? null,
       })
       .returning({ id: tryoutSessions.id });
     await tx.insert(sessionQuestions).values(
@@ -573,6 +608,150 @@ export async function expireOverdueForUser(userId: string) {
     );
   for (const session of overdue) await expireIfNeeded(session);
   return overdue.length;
+}
+
+export type ProctorEventType =
+  | "tab_switch"
+  | "window_blur"
+  | "split_screen"
+  | "fullscreen_exit"
+  | "copy_attempt";
+
+export type ProctorEventResult = {
+  violationCount: number;
+  maxWarnings: number;
+  autoSubmitted: boolean;
+  splitScreenDetected: boolean;
+  status: "berjalan" | "selesai";
+};
+
+/**
+ * Catat pelanggaran anti-curang atau detak jantung ujian.
+ * Melewati 3x peringatan (pelanggaran ke-4) langsung menutup dan mengumpulkan ujian di server.
+ */
+export async function recordProctorEvent(
+  userId: string,
+  input: {
+    sessionId: string;
+    kind: "heartbeat" | ProctorEventType;
+    detail?: string;
+    lastOrderNumber?: number;
+    deviceInfo?: string;
+    answers?: Record<string, AnswerState>;
+  },
+): Promise<ProctorEventResult> {
+  const session = await requireOwnedSession(input.sessionId, userId);
+  if (session.status === "selesai") {
+    return {
+      violationCount: session.violationCount,
+      maxWarnings: MAX_PROCTOR_WARNINGS,
+      autoSubmitted: session.submitReason === "cheat_limit",
+      splitScreenDetected: session.splitScreenDetected,
+      status: "selesai",
+    };
+  }
+
+  const now = new Date();
+  const clampedOrder =
+    input.lastOrderNumber !== undefined
+      ? Math.min(Math.max(Math.trunc(input.lastOrderNumber), 1), session.totalQuestions)
+      : session.lastOrderNumber;
+
+  if (input.kind === "heartbeat") {
+    await db
+      .update(tryoutSessions)
+      .set({
+        lastHeartbeatAt: now,
+        lastOrderNumber: clampedOrder,
+        ...(input.deviceInfo ? { deviceInfo: input.deviceInfo.slice(0, 240) } : {}),
+      })
+      .where(and(eq(tryoutSessions.id, session.id), eq(tryoutSessions.status, "berjalan")));
+    return {
+      violationCount: session.violationCount,
+      maxWarnings: MAX_PROCTOR_WARNINGS,
+      autoSubmitted: false,
+      splitScreenDetected: session.splitScreenDetected,
+      status: "berjalan",
+    };
+  }
+
+  // Cegah penghitungan ganda bila event blur & visibilitychange muncul hampir bersamaan (< 2 detik).
+  const [recent] = await db
+    .select({ createdAt: proctoringEvents.createdAt })
+    .from(proctoringEvents)
+    .where(eq(proctoringEvents.sessionId, session.id))
+    .orderBy(desc(proctoringEvents.createdAt))
+    .limit(1);
+
+  if (recent && now.getTime() - recent.createdAt.getTime() < PROCTOR_DEDUPE_MS) {
+    return {
+      violationCount: session.violationCount,
+      maxWarnings: MAX_PROCTOR_WARNINGS,
+      autoSubmitted: false,
+      splitScreenDetected: session.splitScreenDetected,
+      status: "berjalan",
+    };
+  }
+
+  const eventType: ProctorEventType = input.kind;
+  const nextCount = session.violationCount + 1;
+  const isSplit = eventType === "split_screen" || session.splitScreenDetected;
+
+  await db.transaction(async (tx) => {
+    await tx.insert(proctoringEvents).values({
+      sessionId: session.id,
+      userId,
+      eventType,
+      detail: (input.detail ?? "").slice(0, 400),
+      warningNumber: nextCount,
+      createdAt: now,
+    });
+    await tx
+      .update(tryoutSessions)
+      .set({
+        violationCount: nextCount,
+        cheatFlagged: true,
+        splitScreenDetected: isSplit,
+        lastHeartbeatAt: now,
+        lastOrderNumber: clampedOrder,
+      })
+      .where(and(eq(tryoutSessions.id, session.id), eq(tryoutSessions.status, "berjalan")));
+  });
+
+  // Maksimal 3x peringatan -> melewati batas 3x (pelanggaran ke-4) langsung kumpul otomatis!
+  if (nextCount > MAX_PROCTOR_WARNINGS) {
+    await submitSession(userId, {
+      sessionId: session.id,
+      reason: "cheat_limit",
+      answers: input.answers,
+    });
+    return {
+      violationCount: nextCount,
+      maxWarnings: MAX_PROCTOR_WARNINGS,
+      autoSubmitted: true,
+      splitScreenDetected: isSplit,
+      status: "selesai",
+    };
+  }
+
+  return {
+    violationCount: nextCount,
+    maxWarnings: MAX_PROCTOR_WARNINGS,
+    autoSubmitted: false,
+    splitScreenDetected: isSplit,
+    status: "berjalan",
+  };
+}
+
+/** Paksa kumpulkan sesi siswa oleh guru/admin dari Portal Admin. */
+export async function forceSubmitSessionAsAdmin(sessionId: string): Promise<SubmitResult> {
+  const [session] = await db
+    .select({ id: tryoutSessions.id, userId: tryoutSessions.userId })
+    .from(tryoutSessions)
+    .where(and(eq(tryoutSessions.id, sessionId), isNull(tryoutSessions.deletedAt)))
+    .limit(1);
+  if (!session) throw new TryoutServiceError("not_found", "Sesi tryout tidak ditemukan.");
+  return submitSession(session.userId, { sessionId: session.id, reason: "admin_forced" });
 }
 
 export async function expireOverdueSessions(limit = 200) {

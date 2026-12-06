@@ -11,9 +11,23 @@ import * as schema from "./schema";
 const globalForDb = globalThis as unknown as { tryoutPool?: Pool };
 
 function createPool() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("DATABASE_URL belum diatur. Lihat .env.example.");
-  return new Pool({ connectionString, max: 10 });
+  const connectionString = process.env.DATABASE_URL?.trim();
+  if (!connectionString) {
+    // Saat fase build Next.js, hindari crash di import-time; query runtime tetap akan gagal dengan pesan jelas.
+    if (process.env.NEXT_PHASE === "phase-production-build") {
+      return new Pool({ connectionString: "postgres://127.0.0.1:5432/build_placeholder", max: 1 });
+    }
+    throw new Error("DATABASE_URL belum diatur. Lihat .env.example.");
+  }
+  const needsSsl =
+    connectionString.includes("supabase.co") ||
+    connectionString.includes("supabase.com") ||
+    connectionString.includes("sslmode=require");
+  return new Pool({
+    connectionString,
+    max: process.env.VERCEL ? 5 : 10,
+    ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+  });
 }
 
 const pool = globalForDb.tryoutPool ?? createPool();

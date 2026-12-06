@@ -17,11 +17,12 @@ import {
 /** Daftar akun baru lalu langsung masuk. */
 export async function registerAction(
   values: RegisterValues,
-): Promise<AccountResult<{ user: { id: string; name: string } }>> {
+): Promise<AccountResult<{ user: { id: string; name: string; username: string | null; role: "student" | "admin" } }>> {
   return registerAccount(
     {
       name: String(values?.name ?? ""),
       identifier: String(values?.identifier ?? ""),
+      className: String(values?.className ?? ""),
       password: String(values?.password ?? ""),
     },
     await headers(),

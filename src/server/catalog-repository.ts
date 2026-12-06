@@ -4,14 +4,13 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/db";
 import { questions, subjects } from "@/db/schema";
-import type { Difficulty, SubjectCatalogItem } from "@/lib/tryout/types";
+import type { Difficulty, QuestionType, SubjectCatalogItem } from "@/lib/tryout/types";
 
 /** Tag cache katalog mapel; revalidasi setelah bank soal berubah. */
 export const SUBJECT_CATALOG_TAG = "subject-catalog";
 
 /**
- * Mapel aktif (urut `position`) beserta jumlah soal AKTIF per tingkat kesulitan.
- * Di-cache beberapa menit: bank soal jarang berubah dan halaman pilih tryout sering dibuka.
+ * Mapel aktif (urut `position`) beserta jumlah soal AKTIF per tingkat kesulitan dan tipe soal.
  */
 export async function getSubjectCatalog(): Promise<SubjectCatalogItem[]> {
   "use cache";
@@ -24,12 +23,13 @@ export async function getSubjectCatalog(): Promise<SubjectCatalogItem[]> {
       name: subjects.name,
       description: subjects.description,
       difficulty: questions.difficulty,
+      questionType: questions.questionType,
       count: sql<number>`count(${questions.id})::int`,
     })
     .from(subjects)
     .leftJoin(questions, and(eq(questions.subjectId, subjects.id), eq(questions.isActive, true)))
     .where(eq(subjects.isActive, true))
-    .groupBy(subjects.id, questions.difficulty)
+    .groupBy(subjects.id, questions.difficulty, questions.questionType)
     .orderBy(asc(subjects.position), asc(subjects.name));
 
   const bySlug = new Map<string, SubjectCatalogItem>();
@@ -41,14 +41,17 @@ export async function getSubjectCatalog(): Promise<SubjectCatalogItem[]> {
         name: row.name,
         description: row.description,
         counts: { mudah: 0, sedang: 0, sulit: 0 },
+        typeCounts: { pg: 0, isian: 0, esai: 0 },
         total: 0,
       };
       bySlug.set(row.slug, item);
     }
-    // Mapel tanpa soal aktif menghasilkan satu baris dengan difficulty null.
     if (row.difficulty) {
-      item.counts[row.difficulty as Difficulty] = row.count;
+      item.counts[row.difficulty as Difficulty] += row.count;
       item.total += row.count;
+    }
+    if (row.questionType && item.typeCounts) {
+      item.typeCounts[row.questionType as QuestionType] += row.count;
     }
   }
   return [...bySlug.values()];

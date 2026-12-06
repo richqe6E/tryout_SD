@@ -54,6 +54,13 @@ export async function getSessionForUser(sessionId: string, userId: string): Prom
     .select({
       id: questions.id,
       orderNumber: sessionQuestions.orderNumber,
+      questionType: questions.questionType,
+      kisiNumber: questions.kisiNumber,
+      bab: questions.bab,
+      cognitiveLevel: questions.cognitiveLevel,
+      stimulusText: questions.stimulusText,
+      visualKey: questions.visualKey,
+      maxPoints: questions.maxPoints,
       text: questions.questionText,
     })
     .from(sessionQuestions)
@@ -74,6 +81,7 @@ export async function getSessionForUser(sessionId: string, userId: string): Prom
     .select({
       questionId: answers.questionId,
       selectedOptionId: answers.selectedOptionId,
+      textAnswer: answers.textAnswer,
       isFlagged: answers.isFlagged,
     })
     .from(answers)
@@ -88,7 +96,11 @@ export async function getSessionForUser(sessionId: string, userId: string): Prom
 
   const answerMap: Record<string, AnswerState> = {};
   for (const answer of answerRows) {
-    answerMap[answer.questionId] = { selectedOptionId: answer.selectedOptionId, isFlagged: answer.isFlagged };
+    answerMap[answer.questionId] = {
+      selectedOptionId: answer.selectedOptionId,
+      textAnswer: answer.textAnswer,
+      isFlagged: answer.isFlagged,
+    };
   }
 
   const { session: row, subject } = session;
@@ -100,8 +112,6 @@ export async function getSessionForUser(sessionId: string, userId: string): Prom
     totalQuestions: row.totalQuestions,
     durationSeconds: row.durationSeconds,
     startedAt: row.startedAt.toISOString(),
-    // Sesi dijeda: timer berhenti, jadi tampilkan batas waktu seolah dilanjutkan sekarang
-    // (klien lalu memanggil resume agar server menetapkan batas waktu barunya).
     deadline:
       row.pausedRemainingSeconds === null
         ? row.deadlineAt.toISOString()
@@ -110,12 +120,21 @@ export async function getSessionForUser(sessionId: string, userId: string): Prom
     questions: questionRows.map((question) => ({
       id: question.id,
       orderNumber: question.orderNumber,
+      questionType: question.questionType,
+      kisiNumber: question.kisiNumber,
+      bab: question.bab,
+      cognitiveLevel: question.cognitiveLevel,
+      stimulusText: question.stimulusText,
+      visualKey: question.visualKey,
+      maxPoints: question.maxPoints,
       text: question.text,
       options: optionsByQuestion.get(question.id) ?? [],
     })),
     answers: answerMap,
     lastOrderNumber: row.lastOrderNumber,
     pausedRemainingSeconds: row.pausedRemainingSeconds,
+    violationCount: row.violationCount,
+    examMode: row.examMode,
   };
 }
 
@@ -128,6 +147,16 @@ async function getReviewQuestions(sessionId: string): Promise<ReviewQuestion[]> 
     .select({
       id: questions.id,
       orderNumber: sessionQuestions.orderNumber,
+      questionType: questions.questionType,
+      kisiNumber: questions.kisiNumber,
+      bab: questions.bab,
+      cognitiveLevel: questions.cognitiveLevel,
+      indicator: questions.indicator,
+      stimulusText: questions.stimulusText,
+      visualKey: questions.visualKey,
+      acceptedAnswers: questions.acceptedAnswers,
+      modelAnswer: questions.modelAnswer,
+      maxPoints: questions.maxPoints,
       text: questions.questionText,
       explanation: questions.explanation,
     })
@@ -155,6 +184,16 @@ async function getReviewQuestions(sessionId: string): Promise<ReviewQuestion[]> 
     return {
       id: question.id,
       orderNumber: question.orderNumber,
+      questionType: question.questionType,
+      kisiNumber: question.kisiNumber,
+      bab: question.bab,
+      cognitiveLevel: question.cognitiveLevel,
+      indicator: question.indicator,
+      stimulusText: question.stimulusText,
+      visualKey: question.visualKey,
+      acceptedAnswers: question.acceptedAnswers,
+      modelAnswer: question.modelAnswer,
+      maxPoints: question.maxPoints,
       text: question.text,
       options: own.map(({ id, text, explanation }) =>
         explanation ? { id, text, explanation } : { id, text },
@@ -234,7 +273,14 @@ export async function getReviewForUser(sessionId: string, userId: string): Promi
       .select({
         questionId: answers.questionId,
         selectedOptionId: answers.selectedOptionId,
+        textAnswer: answers.textAnswer,
         isFlagged: answers.isFlagged,
+        isCorrect: answers.isCorrect,
+        similarityPercent: answers.similarityPercent,
+        analysisSummary: answers.analysisSummary,
+        earnedPoints: answers.earnedPoints,
+        maxPoints: answers.maxPoints,
+        reviewedByAdmin: answers.reviewedByAdmin,
       })
       .from(answers)
       .where(eq(answers.sessionId, sessionId)),
@@ -242,8 +288,29 @@ export async function getReviewForUser(sessionId: string, userId: string): Promi
   ]);
 
   const answerMap: Record<string, AnswerState> = {};
+  const serverGraded: NonNullable<TryoutReview["serverGraded"]> = {};
   for (const answer of answerRows) {
-    answerMap[answer.questionId] = { selectedOptionId: answer.selectedOptionId, isFlagged: answer.isFlagged };
+    answerMap[answer.questionId] = {
+      selectedOptionId: answer.selectedOptionId,
+      textAnswer: answer.textAnswer,
+      isFlagged: answer.isFlagged,
+    };
+    let parsedAnalysis = null;
+    if (answer.analysisSummary) {
+      try {
+        parsedAnalysis = JSON.parse(answer.analysisSummary);
+      } catch {
+        parsedAnalysis = null;
+      }
+    }
+    serverGraded[answer.questionId] = {
+      outcome: answer.isCorrect === true ? "benar" : answer.isCorrect === false ? "salah" : "kosong",
+      similarityPercent: answer.similarityPercent,
+      analysis: parsedAnalysis,
+      earnedPoints: answer.earnedPoints,
+      maxPoints: answer.maxPoints,
+      reviewedByAdmin: answer.reviewedByAdmin,
+    };
   }
 
   return {
@@ -260,6 +327,10 @@ export async function getReviewForUser(sessionId: string, userId: string): Promi
     submitReason: session.submitReason ?? "manual",
     deadline: session.deadlineAt.toISOString(),
     usedSeconds: session.usedSeconds ?? undefined,
+    serverScore: session.score ?? undefined,
+    serverGraded,
+    violationCount: session.violationCount,
+    splitScreenDetected: session.splitScreenDetected,
   };
 }
 
@@ -311,15 +382,17 @@ export async function getResultLookupForUser(sessionId: string, userId: string):
   const finishedAt = found.session.finishedAt;
 
   const [itemRows, history] = await Promise.all([
-    // Hasil per soal dari penanda is_correct yang ditulis saat penilaian.
     db
       .select({
         number: sessionQuestions.orderNumber,
         questionId: sessionQuestions.questionId,
+        questionType: questions.questionType,
+        similarityPercent: answers.similarityPercent,
         isCorrect: answers.isCorrect,
         isFlagged: answers.isFlagged,
       })
       .from(sessionQuestions)
+      .innerJoin(questions, eq(questions.id, sessionQuestions.questionId))
       .leftJoin(
         answers,
         and(
@@ -335,6 +408,8 @@ export async function getResultLookupForUser(sessionId: string, userId: string):
   const items: ResultItem[] = itemRows.map((row) => ({
     number: row.number,
     questionId: row.questionId,
+    questionType: row.questionType,
+    similarityPercent: row.similarityPercent,
     outcome: row.isCorrect === null ? "kosong" : row.isCorrect ? "benar" : "salah",
     flagged: row.isFlagged ?? false,
   }));
@@ -355,7 +430,12 @@ export async function getResultLookupForUser(sessionId: string, userId: string):
     total: session.totalQuestions,
     requestedQuestions: session.requestedQuestions,
     submitReason: session.submitReason ?? "manual",
-    autoSubmitted: session.submitReason === "timeout",
+    autoSubmitted:
+      session.submitReason === "timeout" ||
+      session.submitReason === "cheat_limit" ||
+      session.submitReason === "admin_forced",
+    violationCount: session.violationCount,
+    splitScreenDetected: session.splitScreenDetected,
     durationSeconds: session.durationSeconds,
     startedAt: session.startedAt.toISOString(),
     deadline: session.deadlineAt.toISOString(),
@@ -486,6 +566,11 @@ export async function getReviewDetailForUser(
       .select({
         questionId: answers.questionId,
         selectedOptionId: answers.selectedOptionId,
+        textAnswer: answers.textAnswer,
+        similarityPercent: answers.similarityPercent,
+        analysisSummary: answers.analysisSummary,
+        earnedPoints: answers.earnedPoints,
+        maxPoints: answers.maxPoints,
         isFlagged: answers.isFlagged,
         isCorrect: answers.isCorrect,
       })
@@ -498,9 +583,23 @@ export async function getReviewDetailForUser(
     const answer = answerById.get(question.id);
     const outcome: QuestionOutcome =
       answer?.isCorrect === true ? "benar" : answer?.isCorrect === false ? "salah" : "kosong";
+    let analysis = null;
+    if (answer?.analysisSummary) {
+      try {
+        analysis = JSON.parse(answer.analysisSummary);
+      } catch {
+        analysis = null;
+      }
+    }
     return {
       number: question.orderNumber,
       questionId: question.id,
+      questionType: question.questionType ?? "pg",
+      bab: question.bab,
+      indicator: question.indicator,
+      cognitiveLevel: question.cognitiveLevel,
+      stimulusText: question.stimulusText,
+      visualKey: question.visualKey,
       text: question.text,
       options: question.options.map((option) => ({
         ...option,
@@ -508,6 +607,13 @@ export async function getReviewDetailForUser(
       })),
       correctOptionId: question.correctOptionId,
       selectedOptionId: outcome === "kosong" ? null : (answer?.selectedOptionId ?? null),
+      textAnswer: answer?.textAnswer ?? null,
+      acceptedAnswers: question.acceptedAnswers,
+      modelAnswer: question.modelAnswer,
+      similarityPercent: answer?.similarityPercent ?? null,
+      analysis,
+      earnedPoints: answer?.earnedPoints ?? null,
+      maxPoints: answer?.maxPoints ?? question.maxPoints ?? 1,
       outcome,
       flagged: answer?.isFlagged ?? false,
       explanation: question.explanation,
@@ -567,7 +673,10 @@ export async function getPracticeHistoryForUser(
   const answered = db
     .select({
       sessionId: answers.sessionId,
-      count: sql<number>`count(*) filter (where ${answers.selectedOptionId} is not null)::int`.as("answered"),
+      count:
+        sql<number>`count(*) filter (where ${answers.selectedOptionId} is not null or (${answers.textAnswer} is not null and length(btrim(${answers.textAnswer})) > 0))::int`.as(
+          "answered",
+        ),
     })
     .from(answers)
     .groupBy(answers.sessionId)
@@ -626,6 +735,8 @@ export async function getPracticeHistoryForUser(
           Math.max(0, Math.round((session.deadlineAt.getTime() - now) / 1000))),
     paused: session.status === "berjalan" && session.pausedRemainingSeconds !== null,
     lastOrderNumber: session.lastOrderNumber,
+    violationCount: session.violationCount,
+    submitReason: session.submitReason,
   });
 
   const finishedPage = finishedRows.slice(0, limit);
@@ -656,7 +767,9 @@ export function getResumeInfo(session: TryoutSession): ResumeInfo {
   const paused = session.pausedRemainingSeconds != null;
   return {
     orderNumber: Math.min(Math.max(session.lastOrderNumber ?? 1, 1), session.totalQuestions),
-    answeredCount: answerList.filter((answer) => answer.selectedOptionId).length,
+    answeredCount: answerList.filter(
+      (answer) => Boolean(answer.selectedOptionId) || Boolean(answer.textAnswer?.trim()),
+    ).length,
     flaggedCount: answerList.filter((answer) => answer.isFlagged).length,
     remainingSeconds: paused
       ? (session.pausedRemainingSeconds ?? 0)

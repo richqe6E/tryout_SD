@@ -15,6 +15,7 @@ import {
  */
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  if (pathname === "/admin/manifest.webmanifest") return NextResponse.next();
   const hasSession = Boolean(getSessionCookie(request, { cookiePrefix: AUTH_COOKIE_PREFIX }));
   if (hasSession) return NextResponse.next();
 
@@ -39,12 +40,14 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/admin/:path*",
     "/akun/:path*",
     "/mulai/:path*",
     "/nilai/:path*",
     "/pengaturan/:path*",
     "/riwayat/:path*",
     "/tryout/:path*",
+    "/api/admin/:path*",
     "/api/scores/:path*",
     "/api/history/:path*",
     "/api/tryout/:path*",

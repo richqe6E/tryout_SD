@@ -1,13 +1,19 @@
 /**
- * Pengguna yang daftar dengan nomor HP saja tetap butuh email unik (wajib di Better Auth).
+ * Pengguna yang daftar dengan username atau nomor HP saja tetap butuh email unik (wajib di Better Auth).
  * Dipakai alamat internal yang tidak pernah ditampilkan atau dikirimi email.
  */
-const INTERNAL_EMAIL_DOMAIN = "hp.tryoutyuk.local";
+const PHONE_EMAIL_DOMAIN = "hp.tryoutyuk.local";
+const USERNAME_EMAIL_DOMAIN = "siswa.latihansoalyuk.internal";
 
 export function phoneToInternalEmail(phone: string) {
-  return `${phone}@${INTERNAL_EMAIL_DOMAIN}`;
+  return `${phone}@${PHONE_EMAIL_DOMAIN}`;
+}
+
+export function usernameToInternalEmail(username: string) {
+  return `${username.trim().toLowerCase()}@${USERNAME_EMAIL_DOMAIN}`;
 }
 
 export function isInternalEmail(email: string | null | undefined) {
-  return Boolean(email?.endsWith(`@${INTERNAL_EMAIL_DOMAIN}`));
+  if (!email) return false;
+  return email.endsWith(`@${PHONE_EMAIL_DOMAIN}`) || email.endsWith(`@${USERNAME_EMAIL_DOMAIN}`);
 }

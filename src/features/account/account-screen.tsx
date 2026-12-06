@@ -13,6 +13,8 @@ import {
   Phone,
   Rocket,
   Settings,
+  ShieldCheck,
+  UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -99,6 +101,14 @@ export function AccountScreen({ user, history: allHistory }: AccountScreenProps)
           </span>
           <div className="flex min-w-0 flex-col gap-1">
             <p className="truncate text-2xl font-black">{user.name}</p>
+            {user.username ? (
+              <p className="flex items-center gap-1.5 truncate font-bold text-play-ink-muted">
+                <UserRound aria-hidden="true" className="size-4 shrink-0" />
+                <span className="truncate">
+                  @{user.username} · {user.className}
+                </span>
+              </p>
+            ) : null}
             {user.email ? (
               <p className="flex items-center gap-1.5 truncate font-bold text-play-ink-muted">
                 <Mail aria-hidden="true" className="size-4 shrink-0" />
@@ -145,6 +155,18 @@ export function AccountScreen({ user, history: allHistory }: AccountScreenProps)
 
         <nav aria-label="Menu akun" className="overflow-hidden rounded-2xl border-2 border-play-line">
           <ul className="divide-y-2 divide-play-line">
+            {user.role === "admin" ? (
+              <li>
+                <Link
+                  href="/admin"
+                  className="flex items-center gap-3 bg-play-gold-soft/50 px-5 py-4 text-lg font-black transition-colors hover:bg-play-gold-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-play-ink"
+                >
+                  <ShieldCheck aria-hidden="true" className="size-5 text-play-gold-ink" />
+                  <span className="flex-1">Portal Admin & Pantau Live</span>
+                  <ChevronRight aria-hidden="true" className="size-5 text-play-ink-muted" />
+                </Link>
+              </li>
+            ) : null}
             {MENU.map(({ href, label, icon: Icon }) => (
               <li key={href}>
                 <Link

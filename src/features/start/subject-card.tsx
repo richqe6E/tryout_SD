@@ -1,16 +1,21 @@
 "use client";
 
 import { SubjectIcon } from "@/components/subject-icon";
-import { DIFFICULTY_LABEL, type Difficulty, type Subject } from "@/lib/tryout/types";
+import type { Difficulty, QuestionType, Subject } from "@/lib/tryout/types";
 import { ChoiceCard } from "./choice-card";
 
-export type SubjectOption = Subject & { counts: Record<Difficulty, number>; total?: number };
+export type SubjectOption = Subject & {
+  counts: Record<Difficulty, number>;
+  typeCounts?: Record<QuestionType, number>;
+  total?: number;
+};
 
-const LEVELS: Difficulty[] = ["mudah", "sedang", "sulit"];
-
-/** Kartu pilihan mata pelajaran: ikon, deskripsi, dan jumlah soal per tingkat. */
+/** Kartu pilihan 1 dari 6 modul kisi-kisi SD Kelas 5 Semester 1. */
 export function SubjectCard({ subject }: { subject: SubjectOption }) {
-  const total = LEVELS.reduce((sum, level) => sum + subject.counts[level], 0);
+  const total = subject.total ?? subject.counts.mudah + subject.counts.sedang + subject.counts.sulit;
+  const pg = subject.typeCounts?.pg ?? 0;
+  const isian = subject.typeCounts?.isian ?? 0;
+  const esai = subject.typeCounts?.esai ?? 0;
 
   return (
     <ChoiceCard value={subject.id} disabled={total === 0} className="items-start">
@@ -24,14 +29,26 @@ export function SubjectCard({ subject }: { subject: SubjectOption }) {
           {total === 0 ? (
             <span className="text-xs font-black text-play-ink-muted uppercase">Soal segera hadir</span>
           ) : (
-            LEVELS.map((level) => (
-              <span
-                key={level}
-                className="rounded-full bg-play-polar px-2 py-0.5 text-xs font-extrabold text-play-ink-muted group-data-[state=checked]:bg-white"
-              >
-                {DIFFICULTY_LABEL[level]} {subject.counts[level]}
+            <>
+              <span className="rounded-full bg-play-blue-soft px-2.5 py-0.5 text-xs font-black text-play-blue-ink">
+                {total} Soal
               </span>
-            ))
+              {pg > 0 ? (
+                <span className="rounded-full bg-play-polar px-2 py-0.5 text-xs font-extrabold text-play-ink-muted group-data-[state=checked]:bg-white">
+                  {pg} PG
+                </span>
+              ) : null}
+              {isian > 0 ? (
+                <span className="rounded-full bg-play-polar px-2 py-0.5 text-xs font-extrabold text-play-ink-muted group-data-[state=checked]:bg-white">
+                  {isian} Isian
+                </span>
+              ) : null}
+              {esai > 0 ? (
+                <span className="rounded-full bg-play-polar px-2 py-0.5 text-xs font-extrabold text-play-ink-muted group-data-[state=checked]:bg-white">
+                  {esai} Esai
+                </span>
+              ) : null}
+            </>
           )}
         </span>
       </span>

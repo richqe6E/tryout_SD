@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Nunito } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -10,12 +10,32 @@ const nunito = Nunito({
   weight: ["600", "700", "800", "900"],
 });
 
+export const viewport: Viewport = {
+  themeColor: "#58cc02",
+  width: "device-width",
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
   title: {
-    default: "Tryout Yuk",
-    template: "%s · Tryout Yuk",
+    default: "Latihan Soal Yuk · SD Kelas 5",
+    template: "%s · Latihan Soal Yuk",
   },
-  description: "Latihan tryout pilihan ganda dengan timer mundur, pembahasan tiap soal, dan riwayat nilai.",
+  description:
+    "6 Modul Latihan Soal & Tryout Kisi-Kisi Ujian Semester 1 SD Kelas 5 (PG, Isian Singkat, Esai) lengkap dengan pembahasan cerdas dan Portal Admin.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "LatihanYuk",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

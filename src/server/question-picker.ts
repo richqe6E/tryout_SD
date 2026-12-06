@@ -6,16 +6,41 @@ import { db } from "@/db";
 import { questions, sessionQuestions, tryoutSessions } from "@/db/schema";
 import type { Difficulty } from "@/lib/tryout/types";
 
-type PickInput = { userId: string; subjectId: string; difficulty: Difficulty; count: number };
+type PickInput = {
+  userId: string;
+  subjectId: string;
+  difficulty: Difficulty;
+  count: number;
+  /** Bila true, ambil seluruh paket lengkap sesuai kisi-kisi (PG -> Isian -> Esai, urut nomor kisi-kisi). */
+  fullModule?: boolean;
+};
 
 /**
- * Undi soal untuk sesi baru tanpa mengulang soal antar sesi selama bank soal masih cukup:
- * 1. soal yang BELUM pernah muncul di sesi pengguna untuk mapel & tingkat ini (urutan acak),
- * 2. bila kurang, soal yang paling LAMA terakhir muncul (yang baru saja dikerjakan paling akhir).
- * Hasil akhirnya diacak ulang supaya soal lama tidak selalu menumpuk di nomor belakang.
+ * Ambil soal untuk sesi baru:
+ * - Mode paket lengkap (`fullModule: true`): ambil seluruh soal aktif mapel tersebut urut PG -> Isian -> Esai.
+ * - Mode latihan per tingkat kesulitan: undi anti-ulang seperti sebelumnya.
  */
-export async function pickQuestions({ userId, subjectId, difficulty, count }: PickInput): Promise<string[]> {
-  // Kapan terakhir tiap soal muncul di sesi pengguna (mapel & tingkat yang sama).
+export async function pickQuestions({
+  userId,
+  subjectId,
+  difficulty,
+  count,
+  fullModule = false,
+}: PickInput): Promise<string[]> {
+  if (fullModule) {
+    const rows = await db
+      .select({ id: questions.id })
+      .from(questions)
+      .where(and(eq(questions.subjectId, subjectId), eq(questions.isActive, true)))
+      .orderBy(
+        sql`CASE ${questions.questionType} WHEN 'pg' THEN 1 WHEN 'isian' THEN 2 ELSE 3 END`,
+        sql`${questions.kisiNumber} ASC NULLS LAST`,
+        asc(questions.createdAt),
+      )
+      .limit(count);
+    return rows.map((row) => row.id);
+  }
+
   const seen = db
     .select({
       questionId: sessionQuestions.questionId,

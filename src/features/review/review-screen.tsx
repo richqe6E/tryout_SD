@@ -7,7 +7,7 @@ import { Mascot } from "@/components/mascot";
 import { PlayButton } from "@/components/ui/play-button";
 import { useSubmittedAnswers } from "@/features/result/use-submitted-answers";
 import { gradeAnswers } from "@/lib/tryout/grading";
-import type { TryoutReview } from "@/lib/tryout/types";
+import type { QuestionOutcome, TryoutReview } from "@/lib/tryout/types";
 import {
   ReviewFilterBar,
   parseReviewFilterOption,
@@ -20,11 +20,24 @@ const EMPTY_MESSAGE: Record<Exclude<ReviewFilter, "semua">, { title: string; bod
   kosong: { title: "Semua soal sudah dijawab", body: "Tidak ada soal yang terlewat. Mantap!" },
 };
 
-/** Halaman pembahasan: soal, kunci, jawaban pengguna, dan penjelasan — bisa disaring. */
+/** Halaman pembahasan: soal, kunci, jawaban siswa, analisis cerdas (>60%), dan penjelasan. */
 export function ReviewScreen({ review }: { review: TryoutReview }) {
   const { ready, submission } = useSubmittedAnswers(review.sessionId);
   const answers = submission?.answers ?? review.answers;
-  const result = gradeAnswers(review.questions, answers);
+  const fallback = gradeAnswers(review.questions, answers);
+
+  const outcomes: Record<string, QuestionOutcome> = {};
+  let correct = 0;
+  let wrong = 0;
+  let empty = 0;
+  for (const q of review.questions) {
+    const serverOutcome = review.serverGraded?.[q.id]?.outcome;
+    const outcome = serverOutcome ?? fallback.outcomes[q.id] ?? "kosong";
+    outcomes[q.id] = outcome;
+    if (outcome === "benar") correct += 1;
+    else if (outcome === "salah") wrong += 1;
+    else empty += 1;
+  }
 
   const router = useRouter();
   const pathname = usePathname();
@@ -41,13 +54,13 @@ export function ReviewScreen({ review }: { review: TryoutReview }) {
 
   const counts: Record<ReviewFilter, number> = {
     semua: review.questions.length,
-    salah: result.wrong,
-    kosong: result.empty,
+    salah: wrong,
+    kosong: empty,
   };
   const visible =
     filter === "semua"
       ? review.questions
-      : review.questions.filter((question) => result.outcomes[question.id] === filter);
+      : review.questions.filter((question) => outcomes[question.id] === filter);
 
   return (
     <div className="flex min-h-dvh flex-col bg-white text-play-ink">
@@ -66,7 +79,7 @@ export function ReviewScreen({ review }: { review: TryoutReview }) {
               {review.title}
               {ready ? (
                 <span className="max-sm:hidden">
-                  {` · ${result.correct} benar · ${result.wrong} salah · ${result.empty} kosong`}
+                  {` · ${correct} benar · ${wrong} salah · ${empty} kosong`}
                 </span>
               ) : null}
             </p>
@@ -85,15 +98,20 @@ export function ReviewScreen({ review }: { review: TryoutReview }) {
             </div>
 
             {visible.length > 0 ? (
-              visible.map((question) => (
-                <ReviewQuestionCard
-                  key={question.id}
-                  question={question}
-                  total={review.questions.length}
-                  selectedOptionId={answers[question.id]?.selectedOptionId ?? null}
-                  outcome={result.outcomes[question.id] ?? "kosong"}
-                />
-              ))
+              visible.map((question) => {
+                const graded = review.serverGraded?.[question.id];
+                return (
+                  <ReviewQuestionCard
+                    key={question.id}
+                    question={question}
+                    total={review.questions.length}
+                    selectedOptionId={answers[question.id]?.selectedOptionId ?? null}
+                    textAnswer={answers[question.id]?.textAnswer ?? null}
+                    graded={graded}
+                    outcome={outcomes[question.id] ?? "kosong"}
+                  />
+                );
+              })
             ) : filter !== "semua" ? (
               <section className="flex flex-col items-center gap-4 rounded-2xl border-2 border-play-line px-6 py-12 text-center">
                 <Mascot mood="proud" className="size-24" />

@@ -43,3 +43,6 @@ next-env.d.ts
 
 # NgodingPakeAI: state lokal CLI (index, ringkasan, id workspace)
 /.ngodingpakeai/
+
+# Kisi-kisi PDF guru (referensi lokal, tidak diunggah ke produksi)
+/KISI KISI SOAL/

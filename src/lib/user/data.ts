@@ -14,7 +14,10 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
   return {
     id: user.id,
     name: user.name,
-    // Email internal pengguna nomor HP tidak ditampilkan.
+    username: user.username,
+    role: user.role,
+    className: user.className,
+    // Email internal pengguna username/nomor HP tidak ditampilkan.
     email: isInternalEmail(user.email) ? "" : user.email,
     phone: user.phone,
     createdAt: user.createdAt.toISOString(),

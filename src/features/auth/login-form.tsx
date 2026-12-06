@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { CircleAlert, LoaderCircle } from "lucide-react";
@@ -12,7 +11,7 @@ import { FormField } from "./form-field";
 
 const FIELD_ORDER: (keyof LoginValues)[] = ["identifier", "password"];
 
-/** Form masuk dengan email atau nomor HP. */
+/** Form masuk dengan username + password (siswa & admin). */
 export function LoginForm({ next }: { next?: string }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -46,7 +45,8 @@ export function LoginForm({ next }: { next?: string }) {
       return;
     }
     toast.success(`Selamat datang kembali, ${result.user.name.split(/\s+/)[0]}!`);
-    router.push(safeNextPath(next, "/"));
+    const defaultTarget = result.user.role === "admin" ? "/admin" : "/mulai";
+    router.push(safeNextPath(next, defaultTarget));
     router.refresh();
   };
 
@@ -66,10 +66,9 @@ export function LoginForm({ next }: { next?: string }) {
       <FormField
         id="login-identifier"
         name="identifier"
-        label="Email atau nomor HP"
+        label="Username"
         autoComplete="username"
-        inputMode="email"
-        placeholder="nama@contoh.id atau 0812…"
+        placeholder="Contoh: budi.5a"
         error={errors.identifier}
         disabled={pending}
       />
@@ -84,12 +83,9 @@ export function LoginForm({ next }: { next?: string }) {
           error={errors.password}
           disabled={pending}
         />
-        <Link
-          href="/lupa-password"
-          className="self-end rounded-md text-sm font-black text-play-blue-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-play-ink"
-        >
-          Lupa password?
-        </Link>
+        <p className="text-right text-sm font-bold text-play-ink-muted">
+          Lupa password? Minta guru/admin untuk reset di Portal Admin.
+        </p>
       </div>
       <PlayButton type="submit" tone="green" block disabled={pending}>
         {pending ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : null}

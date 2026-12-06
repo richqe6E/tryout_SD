@@ -14,13 +14,30 @@ export function unauthorizedResponse() {
   );
 }
 
+/** Respons 403 untuk halaman/API khusus admin. */
+export function forbiddenResponse() {
+  return NextResponse.json(
+    { error: "Akses khusus guru/admin.", code: "forbidden" },
+    { status: 403, headers: PRIVATE_NO_STORE },
+  );
+}
+
 /**
  * Penjaga Route Handler data pribadi (nilai, riwayat, sesi tryout): sesi divalidasi di server.
- * Proxy hanya menolak cepat permintaan tanpa cookie; pemeriksaan sesungguhnya di sini.
  */
 export async function requireApiUser(): Promise<
   { user: CurrentUser; response?: undefined } | { user?: undefined; response: NextResponse }
 > {
   const user = await getCurrentDbUser();
   return user ? { user } : { response: unauthorizedResponse() };
+}
+
+/** Penjaga Route Handler khusus admin (`/api/admin/*`). */
+export async function requireAdminApiUser(): Promise<
+  { user: CurrentUser; response?: undefined } | { user?: undefined; response: NextResponse }
+> {
+  const user = await getCurrentDbUser();
+  if (!user) return { response: unauthorizedResponse() };
+  if (user.role !== "admin") return { response: forbiddenResponse() };
+  return { user };
 }

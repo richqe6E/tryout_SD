@@ -25,7 +25,16 @@ const timestamps = {
 
 export const difficultyEnum = pgEnum("difficulty", ["mudah", "sedang", "sulit"]);
 export const sessionStatusEnum = pgEnum("session_status", ["berjalan", "selesai"]);
-export const submitReasonEnum = pgEnum("submit_reason", ["manual", "timeout"]);
+export const submitReasonEnum = pgEnum("submit_reason", ["manual", "timeout", "cheat_limit", "admin_forced"]);
+export const userRoleEnum = pgEnum("user_role", ["student", "admin"]);
+export const questionTypeEnum = pgEnum("question_type", ["pg", "isian", "esai"]);
+export const proctorEventTypeEnum = pgEnum("proctor_event_type", [
+  "tab_switch",
+  "window_blur",
+  "split_screen",
+  "fullscreen_exit",
+  "copy_attempt",
+]);
 
 /**
  * Akun pengguna. Kolom mengikuti model `user` Better Auth (+ plugin nomor HP) dan PRD.
@@ -35,7 +44,13 @@ export const submitReasonEnum = pgEnum("submit_reason", ["manual", "timeout"]);
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
-  /** Email untuk masuk. Pengguna yang daftar dengan nomor HP saja mendapat email pengganti internal. */
+  /** Username unik untuk daftar & masuk siswa/admin (lowercase). */
+  username: text("username").unique(),
+  /** Peran akun: student atau admin. */
+  role: userRoleEnum("role").notNull().default("student"),
+  /** Kelas siswa, mis. "5A". */
+  className: text("class_name").notNull().default("Kelas 5"),
+  /** Email untuk masuk. Pengguna yang daftar dengan username/nomor HP mendapat email pengganti internal. */
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   /** Nomor HP (opsional) untuk daftar, masuk, dan lupa password. Nama kunci mengikuti plugin `phoneNumber`. */
@@ -183,6 +198,28 @@ export const questions = pgTable(
       .notNull()
       .references(() => subjects.id, { onDelete: "restrict" }),
     questionText: text("question_text").notNull(),
+    /** Jenis soal: pilihan ganda (pg), isian singkat (isian), atau esai/uraian (esai). */
+    questionType: questionTypeEnum("question_type").notNull().default("pg"),
+    /** Nomor urut indikator pada kisi-kisi (1..25) agar paket lengkap tersusun rapi. */
+    kisiNumber: smallint("kisi_number"),
+    /** Cakupan materi/bab dari kisi-kisi. */
+    bab: text("bab"),
+    /** Level kognitif pada kisi-kisi (mis. C1–C4, L1–L3, Mudah/Sedang/Sulit). */
+    cognitiveLevel: text("cognitive_level"),
+    /** Indikator soal dari kisi-kisi. */
+    indicator: text("indicator"),
+    /** Teks bacaan, dialog, atau tabel data pendukung soal. */
+    stimulusText: text("stimulus_text"),
+    /** Kunci ilustrasi SVG lokal untuk soal bergambar. */
+    visualKey: text("visual_key"),
+    /** Daftar variasi kunci jawaban benar untuk soal Isian Singkat. */
+    acceptedAnswers: text("accepted_answers").array(),
+    /** Contoh jawaban lengkap untuk soal Esai/Uraian. */
+    modelAnswer: text("model_answer"),
+    /** Rubrik JSON terstruktur untuk Pendeteksi Cerdas (unit makna, sinonim, urutan, struktur). */
+    rubricJson: text("rubric_json"),
+    /** Bobot poin maksimal soal (PG=1, Isian=2, Esai=4). */
+    maxPoints: smallint("max_points").notNull().default(1),
     difficulty: difficultyEnum("difficulty").notNull(),
     /** Pembahasan: alasan kunci jawaban dengan bahasa sederhana. Wajib diisi. */
     explanation: text("explanation").notNull(),
@@ -271,6 +308,18 @@ export const tryoutSessions = pgTable(
     unansweredCount: integer("unanswered_count"),
     /** Lama pengerjaan bersih (detik): durasi dikurangi sisa waktu, tanpa waktu jeda. */
     usedSeconds: integer("used_seconds"),
+    /** Jumlah pelanggaran anti-curang (keluar aplikasi/tab/layar dibelah). */
+    violationCount: integer("violation_count").notNull().default(0),
+    /** True bila sesi pernah terdeteksi pelanggaran atau dikumpulkan otomatis karena curang. */
+    cheatFlagged: boolean("cheat_flagged").notNull().default(false),
+    /** True bila pernah terdeteksi layar dibelah (split-screen / multi-window). */
+    splitScreenDetected: boolean("split_screen_detected").notNull().default(false),
+    /** Detak jantung terakhir dari klien ujian (untuk pantauan live admin). */
+    lastHeartbeatAt: timestamp("last_heartbeat_at", { withTimezone: true }),
+    /** Mode ujian terkunci (anti-keluar & tanpa jeda). */
+    examMode: boolean("exam_mode").notNull().default(true),
+    /** Ringkasan perangkat & ukuran layar awal. */
+    deviceInfo: text("device_info"),
     /**
      * Dihapus dari riwayat oleh pengguna (soft delete, bisa diurungkan). Baris dibersihkan
      * permanen oleh job setelah masa simpan habis.
@@ -280,6 +329,8 @@ export const tryoutSessions = pgTable(
   (table) => [
     index("tryout_sessions_user_idx").on(table.userId),
     index("tryout_sessions_user_status_idx").on(table.userId, table.status),
+    // Pantauan live admin: sesi berjalan terbaru dulu.
+    index("tryout_sessions_status_started_idx").on(table.status, table.startedAt.desc()),
     // Riwayat nilai: sesi selesai milik pengguna, terbaru dulu.
     index("tryout_sessions_user_finished_idx").on(table.userId, table.finishedAt),
     // Riwayat latihan: sesi pengguna yang belum dihapus, terbaru dulu.
@@ -357,6 +408,18 @@ export const answers = pgTable(
       .references(() => questions.id, { onDelete: "restrict" }),
     // RESTRICT: menghapus pilihan yang pernah dipilih akan mengubah riwayat jawaban.
     selectedOptionId: uuid("selected_option_id").references(() => options.id, { onDelete: "restrict" }),
+    /** Jawaban teks untuk soal Isian Singkat atau Esai/Uraian. */
+    textAnswer: text("text_answer"),
+    /** Persentase kesesuaian 0–100 hasil Pendeteksi Cerdas (> 60% = benar). */
+    similarityPercent: smallint("similarity_percent"),
+    /** Ringkasan JSON analisis kata/kalimat dari Pendeteksi Cerdas. */
+    analysisSummary: text("analysis_summary"),
+    /** Poin yang diraih untuk soal ini (dapat dikoreksi manual oleh admin). */
+    earnedPoints: integer("earned_points"),
+    /** Poin maksimal soal ini saat dinilai. */
+    maxPoints: integer("max_points"),
+    /** True bila nilai soal esai ini sudah ditinjau/dikoreksi guru di portal admin. */
+    reviewedByAdmin: boolean("reviewed_by_admin").notNull().default(false),
     isFlagged: boolean("is_flagged").notNull().default(false),
     /** Diisi saat sesi dinilai. */
     isCorrect: boolean("is_correct"),
@@ -365,6 +428,28 @@ export const answers = pgTable(
   (table) => [
     index("answers_session_idx").on(table.sessionId),
     uniqueIndex("answers_session_question_uq").on(table.sessionId, table.questionId),
+  ],
+);
+
+/** Log kejadian anti-curang per sesi ujian (keluar app/tab, split-screen, keluar fullscreen). */
+export const proctoringEvents = pgTable(
+  "proctoring_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => tryoutSessions.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    eventType: proctorEventTypeEnum("event_type").notNull(),
+    detail: text("detail").notNull().default(""),
+    warningNumber: integer("warning_number").notNull().default(0),
+    ...timestamps,
+  },
+  (table) => [
+    index("proctoring_events_session_idx").on(table.sessionId, table.createdAt.desc()),
+    index("proctoring_events_user_idx").on(table.userId, table.createdAt.desc()),
   ],
 );
 
@@ -401,6 +486,12 @@ export const tryoutSessionsRelations = relations(tryoutSessions, ({ one, many })
   subject: one(subjects, { fields: [tryoutSessions.subjectId], references: [subjects.id] }),
   sessionQuestions: many(sessionQuestions),
   answers: many(answers),
+  proctoringEvents: many(proctoringEvents),
+}));
+
+export const proctoringEventsRelations = relations(proctoringEvents, ({ one }) => ({
+  session: one(tryoutSessions, { fields: [proctoringEvents.sessionId], references: [tryoutSessions.id] }),
+  user: one(users, { fields: [proctoringEvents.userId], references: [users.id] }),
 }));
 
 export const sessionQuestionsRelations = relations(sessionQuestions, ({ one }) => ({

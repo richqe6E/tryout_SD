@@ -18,7 +18,8 @@ export default function MulaiPage() {
 }
 
 async function MulaiLoader() {
-  const [subjects, settings] = await Promise.all([getSubjectCatalog(), getUserSettings()]);
+  const settings = await getUserSettings();
   if (!settings) redirect("/masuk?next=/mulai");
+  const subjects = await getSubjectCatalog();
   return <StartScreen subjects={subjects} settings={settings} />;
 }

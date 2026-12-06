@@ -1,11 +1,22 @@
-import { BookA, Calculator, FlaskConical, Languages, type LucideIcon } from "lucide-react";
+import {
+  BookA,
+  Calculator,
+  FlaskConical,
+  Languages,
+  Palette,
+  Shield,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "cn";
 
 const SUBJECT_ICON: Record<string, { icon: LucideIcon; tone: string }> = {
-  matematika: { icon: Calculator, tone: "bg-play-blue-soft text-play-blue-ink" },
-  "bahasa-indonesia": { icon: BookA, tone: "bg-play-red-soft text-play-red-ink" },
   "bahasa-inggris": { icon: Languages, tone: "bg-play-gold-soft text-play-gold-ink" },
+  "bahasa-indonesia": { icon: BookA, tone: "bg-play-red-soft text-play-red-ink" },
+  ipas: { icon: FlaskConical, tone: "bg-play-green-soft text-play-green-ink" },
   ipa: { icon: FlaskConical, tone: "bg-play-green-soft text-play-green-ink" },
+  matematika: { icon: Calculator, tone: "bg-play-blue-soft text-play-blue-ink" },
+  "pendidikan-pancasila": { icon: Shield, tone: "bg-play-red-soft text-play-red-ink" },
+  "seni-rupa": { icon: Palette, tone: "bg-play-gold-soft text-play-gold-ink" },
 };
 
 /** Ikon mata pelajaran; `tile` menampilkannya dalam kotak berwarna. */

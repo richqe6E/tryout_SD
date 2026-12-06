@@ -23,7 +23,8 @@ export async function POST(request: Request) {
   const result = await registerAccount(
     {
       name: String(body.name ?? ""),
-      identifier: String(body.identifier ?? ""),
+      identifier: String(body.username ?? body.identifier ?? ""),
+      className: String(body.className ?? ""),
       password: String(body.password ?? ""),
     },
     request.headers,

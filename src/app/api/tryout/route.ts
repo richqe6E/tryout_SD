@@ -23,6 +23,9 @@ export async function POST(request: Request) {
     difficulty: body.difficulty as "mudah" | "sedang" | "sulit",
     questionCount: body.questionCount === undefined ? undefined : Number(body.questionCount),
     durationSeconds: body.durationSeconds === undefined ? undefined : Number(body.durationSeconds),
+    fullModule: typeof body.fullModule === "boolean" ? body.fullModule : undefined,
+    examMode: typeof body.examMode === "boolean" ? body.examMode : undefined,
+    deviceInfo: typeof body.deviceInfo === "string" ? body.deviceInfo : undefined,
   });
   if (result.ok) return NextResponse.json(result.data, { status: 201 });
   return NextResponse.json(

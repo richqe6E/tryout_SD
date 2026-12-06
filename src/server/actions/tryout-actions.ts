@@ -28,6 +28,7 @@ const saveAnswerSchema = z.object({
   sessionId: z.uuid(),
   questionId: z.uuid(),
   selectedOptionId: z.uuid().nullable(),
+  textAnswer: z.string().max(4000).nullable().optional(),
   isFlagged: z.boolean(),
   lastOrderNumber: z.number().int().min(1).max(500).optional(),
 });
@@ -99,10 +100,14 @@ export async function setFlagAction(
   }
 }
 
-const answerStateSchema = z.object({ selectedOptionId: z.uuid().nullable(), isFlagged: z.boolean() });
+const answerStateSchema = z.object({
+  selectedOptionId: z.uuid().nullable(),
+  textAnswer: z.string().max(4000).nullable().optional(),
+  isFlagged: z.boolean(),
+});
 const submitSchema = z.object({
   sessionId: z.uuid(),
-  reason: z.enum(["manual", "timeout"]),
+  reason: z.enum(["manual", "timeout", "cheat_limit", "admin_forced"]),
   answers: z.record(z.uuid(), answerStateSchema).optional(),
 });
 
@@ -127,10 +132,11 @@ export async function submitTryoutAction(
 const startSchema = z.object({
   subjectSlug: z.string().regex(/^[a-z0-9-]{1,60}$/),
   difficulty: z.enum(["mudah", "sedang", "sulit"]),
-  // Opsional (bawaan 10 soal / 30 menit). Batas & waktu minimal per soal diperiksa di layanan
-  // (validateSessionSize) supaya pesannya spesifik.
   questionCount: z.number().int().optional(),
   durationSeconds: z.number().int().optional(),
+  fullModule: z.boolean().optional(),
+  examMode: z.boolean().optional(),
+  deviceInfo: z.string().max(240).optional(),
 });
 
 /** Mulai sesi tryout baru dengan soal acak dan batas waktu. */

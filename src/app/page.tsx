@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Mascot } from "@/components/mascot";
+import { PwaInstallPrompt } from "@/components/pwa-install-prompt";
 import { PlayButton } from "@/components/ui/play-button";
 import { getCurrentUser } from "@/lib/user/data";
 
@@ -11,6 +12,7 @@ export default function Home() {
       <Suspense fallback={<HomeSkeleton />}>
         <HomeContent />
       </Suspense>
+      <PwaInstallPrompt variant="student" />
     </main>
   );
 }
@@ -22,17 +24,18 @@ async function HomeContent() {
     return (
       <>
         <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-black tracking-tight text-play-ink">Tryout Yuk</h1>
-          <p className="text-lg font-bold text-play-ink-muted">
-            Latihan soal pilihan ganda dengan timer, langsung lihat nilai dan pembahasannya.
+          <h1 className="text-3xl font-black tracking-tight text-play-ink">Latihan Soal Yuk</h1>
+          <p className="text-base font-bold text-play-ink-muted">
+            6 Modul Tryout Kisi-Kisi Ujian Semester 1 SD Kelas 5 (PG, Isian & Esai) lengkap dengan
+            pembahasan cerdas. Buat akun dulu lalu masuk pakai username & password!
           </p>
         </div>
         <div className="flex w-full flex-col gap-3">
           <PlayButton tone="green" block asChild>
-            <Link href="/daftar">Daftar gratis</Link>
+            <Link href="/daftar">Daftar akun siswa baru</Link>
           </PlayButton>
           <PlayButton block asChild>
-            <Link href="/masuk">Saya sudah punya akun</Link>
+            <Link href="/masuk">Saya sudah punya akun (Masuk)</Link>
           </PlayButton>
         </div>
       </>
@@ -44,11 +47,19 @@ async function HomeContent() {
     <>
       <div className="flex flex-col gap-2">
         <h1 className="text-3xl font-black tracking-tight text-play-ink">Hai, {firstName}!</h1>
-        <p className="text-lg font-bold text-play-ink-muted">Siap latihan hari ini? Satu tryout dulu, yuk.</p>
+        <p className="text-base font-bold text-play-ink-muted">
+          {user.username ? `@${user.username} · ` : ""}
+          {user.className} · Siap latihan kisi-kisi ujian semester 1?
+        </p>
       </div>
       <nav aria-label="Menu utama" className="flex w-full flex-col gap-3">
+        {user.role === "admin" ? (
+          <PlayButton tone="blue" block asChild>
+            <Link href="/admin">Buka Portal Admin (Pantau Live)</Link>
+          </PlayButton>
+        ) : null}
         <PlayButton tone="green" block asChild>
-          <Link href="/mulai">Mulai tryout</Link>
+          <Link href="/mulai">Mulai 6 Modul Latihan</Link>
         </PlayButton>
         <PlayButton block asChild>
           <Link href="/riwayat">Riwayat latihan</Link>

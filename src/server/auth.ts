@@ -19,9 +19,23 @@ const DAY_SECONDS = 60 * 60 * 24;
  * id berupa uuid dari PostgreSQL. Hash password (scrypt) disimpan di `auth_accounts.password`.
  */
 export const auth = betterAuth({
-  appName: "Tryout Yuk",
+  appName: "Latihan Soal Yuk",
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
+  trustedOrigins: [
+    "http://localhost:3000",
+    "https://latihansoalyuk.vercel.app",
+    "https://tryout-sd.vercel.app",
+    ...(process.env.BETTER_AUTH_URL ? [process.env.BETTER_AUTH_URL] : []),
+    ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
+  ],
+  user: {
+    additionalFields: {
+      username: { type: "string", required: false },
+      role: { type: "string", required: false, defaultValue: "student", input: false },
+      className: { type: "string", required: false, defaultValue: "Kelas 5" },
+    },
+  },
   database: drizzleAdapter(db, {
     provider: "pg",
     schema: {

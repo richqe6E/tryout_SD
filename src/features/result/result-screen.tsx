@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { startTryoutAction } from "@/server/actions/tryout-actions";
 import { announceLimitedSession } from "@/features/start/limited-session-notice";
 import {
+  AlertTriangle,
   BookOpen,
   ChartLine,
   CircleCheck,
@@ -22,9 +23,10 @@ import { Mascot } from "@/components/mascot";
 import { SubjectIcon } from "@/components/subject-icon";
 import { PlayButton } from "@/components/ui/play-button";
 import { TimeoutNotice } from "@/features/timer/timeout-notice";
+import { hasAnswerValue } from "@/features/tryout/answer-status";
 import { formatClock } from "@/lib/format";
 import { gradeAnswers } from "@/lib/tryout/grading";
-import { DIFFICULTY_LABEL, type TryoutReview } from "@/lib/tryout/types";
+import { DIFFICULTY_LABEL, type QuestionOutcome, type TryoutReview, type TryoutScore } from "@/lib/tryout/types";
 import { ScoreBreakdown } from "./score-breakdown";
 import { ScoreComparison } from "./score-comparison";
 import { ScoreHero } from "./score-hero";
@@ -63,10 +65,35 @@ function StatCard({
   );
 }
 
+function buildAuthoritativeScore(review: TryoutReview, fallback: TryoutScore): TryoutScore {
+  if (!review.serverGraded || review.serverScore === undefined) return fallback;
+  const outcomes: Record<string, QuestionOutcome> = {};
+  let correct = 0;
+  let wrong = 0;
+  let empty = 0;
+  for (const q of review.questions) {
+    const entry = review.serverGraded[q.id];
+    const outcome: QuestionOutcome = entry ? entry.outcome : "kosong";
+    outcomes[q.id] = outcome;
+    if (outcome === "benar") correct += 1;
+    else if (outcome === "salah") wrong += 1;
+    else empty += 1;
+  }
+  return {
+    score: review.serverScore,
+    correct,
+    wrong,
+    empty,
+    total: review.questions.length,
+    outcomes,
+  };
+}
+
 export function ResultScreen({ review, timedOut }: ResultScreenProps) {
   const { ready, submission } = useSubmittedAnswers(review.sessionId);
   const answers = submission?.answers ?? review.answers;
-  const result = gradeAnswers(review.questions, answers);
+  const fallbackResult = gradeAnswers(review.questions, answers);
+  const result = buildAuthoritativeScore(review, fallbackResult);
   const usedSeconds =
     submission?.usedSeconds ??
     review.usedSeconds ??
@@ -74,39 +101,67 @@ export function ResultScreen({ review, timedOut }: ResultScreenProps) {
   const passed = result.score >= 60;
   const answeredCount = result.correct + result.wrong;
   const accuracy = answeredCount > 0 ? Math.round((result.correct / answeredCount) * 100) : 0;
+  const cheatSubmitted = review.submitReason === "cheat_limit";
+  const adminForced = review.submitReason === "admin_forced";
 
   const router = useRouter();
-  // Sesi baru dengan mapel & tingkat yang sama, urutan soal diacak ulang.
   const [retrying, startRetry] = useTransition();
   const retry = () => {
     startRetry(async () => {
-      const result = await startTryoutAction({
+      const res = await startTryoutAction({
         subjectSlug: review.subject.id,
         difficulty: review.difficulty,
         questionCount: review.questions.length,
         durationSeconds: review.durationSeconds,
+        fullModule: true,
+        examMode: true,
       });
-      if (!result.ok) {
-        toast.error("Tryout belum bisa dimulai", { description: result.message });
+      if (!res.ok) {
+        toast.error("Tryout belum bisa dimulai", { description: res.message });
         return;
       }
-      announceLimitedSession(result.data);
-      router.push(`/tryout/${result.data.sessionId}`);
+      announceLimitedSession(res.data);
+      router.push(`/tryout/${res.data.sessionId}`);
     });
   };
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center gap-6 px-4 py-10 text-center md:py-14">
       <Mascot
-        mood={timedOut || !passed ? "worried" : "proud"}
+        mood={timedOut || cheatSubmitted || !passed ? "worried" : "proud"}
         className="size-28 animate-bounce-in md:size-32"
       />
 
       <div className="flex flex-col gap-1">
         <h1 className="text-3xl font-black tracking-tight text-play-green-ink md:text-4xl">
-          {timedOut ? "Waktu habis!" : "Tryout selesai!"}
+          {cheatSubmitted
+            ? "Dikumpulkan Otomatis!"
+            : adminForced
+              ? "Dikumpulkan oleh Guru"
+              : timedOut
+                ? "Waktu habis!"
+                : "Tryout selesai!"}
         </h1>
       </div>
+
+      {cheatSubmitted || adminForced ? (
+        <div
+          role="alert"
+          className="flex w-full items-start gap-3 rounded-2xl border-2 border-play-red bg-play-red-soft p-4 text-left text-sm font-bold text-play-red-ink"
+        >
+          <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+          <div>
+            <p className="font-black">
+              {cheatSubmitted
+                ? `Sesi dikumpulkan otomatis karena melewati batas 3x peringatan (${review.violationCount ?? 4} pelanggaran).`
+                : "Sesi ujian ini dihentikan dan dikumpulkan oleh Guru/Admin."}
+            </p>
+            <p className="mt-1">
+              Semua jawaban yang sudah kamu isi sebelum penutupan tetap tersimpan dan dinilai.
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       <ul aria-label="Pilihan tryout" className="flex flex-wrap justify-center gap-2">
         <li className="inline-flex items-center gap-1.5 rounded-full bg-play-polar px-3 py-1.5 text-sm font-extrabold text-play-ink">
@@ -128,7 +183,7 @@ export function ResultScreen({ review, timedOut }: ResultScreenProps) {
           sessionId={review.sessionId}
           fallback={{
             submittedAt: review.finishedAt,
-            answered: Object.values(review.answers).filter((answer) => answer.selectedOptionId).length,
+            answered: Object.values(review.answers).filter((answer) => hasAnswerValue(answer)).length,
             total: review.questions.length,
           }}
         />
@@ -163,7 +218,7 @@ export function ResultScreen({ review, timedOut }: ResultScreenProps) {
         <PlayButton tone="green" block asChild>
           <Link href={`/tryout/${review.sessionId}/pembahasan`}>
             <BookOpen aria-hidden="true" />
-            Lihat pembahasan
+            Lihat pembahasan & analisis jawaban
           </Link>
         </PlayButton>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -175,13 +230,13 @@ export function ResultScreen({ review, timedOut }: ResultScreenProps) {
           </PlayButton>
           <PlayButton block onClick={retry} disabled={retrying}>
             <RotateCcw aria-hidden="true" />
-            Coba lagi, soal diacak
+            Kerjakan ulang modul ini
           </PlayButton>
         </div>
         <PlayButton block asChild>
           <Link href="/mulai">
             <Shuffle aria-hidden="true" />
-            Pilih mapel lain
+            Pilih modul mapel lain
           </Link>
         </PlayButton>
         <Link

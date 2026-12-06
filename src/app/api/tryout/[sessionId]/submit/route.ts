@@ -14,9 +14,14 @@ export async function POST(request: Request, { params }: RouteContext<"/api/tryo
   if (!body) return NextResponse.json({ error: "Body harus JSON.", code: "invalid" }, { status: 400 });
   const result = await submitTryoutAction({
     sessionId,
-    reason: body.reason === "timeout" ? "timeout" : "manual",
+    reason:
+      body.reason === "timeout"
+        ? "timeout"
+        : body.reason === "cheat_limit"
+          ? "cheat_limit"
+          : "manual",
     answers: body.answers as
-      Record<string, { selectedOptionId: string | null; isFlagged: boolean }> | undefined,
+      Record<string, { selectedOptionId: string | null; textAnswer?: string | null; isFlagged: boolean }> | undefined,
   });
   if (result.ok) return NextResponse.json(result.data);
   return NextResponse.json(

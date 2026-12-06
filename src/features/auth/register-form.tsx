@@ -14,9 +14,9 @@ import {
 import { registerAction } from "@/server/actions/account-actions";
 import { FormField } from "./form-field";
 
-const FIELD_ORDER: (keyof RegisterValues)[] = ["name", "identifier", "password"];
+const FIELD_ORDER: (keyof RegisterValues)[] = ["name", "identifier", "className", "password"];
 
-/** Form daftar akun dengan email atau nomor HP. */
+/** Form daftar akun siswa baru dengan username + password. */
 export function RegisterForm() {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -34,6 +34,7 @@ export function RegisterForm() {
     const values: RegisterValues = {
       name: String(data.get("name") ?? ""),
       identifier: String(data.get("identifier") ?? ""),
+      className: String(data.get("className") ?? ""),
       password: String(data.get("password") ?? ""),
     };
     const nextErrors = validateRegister(values);
@@ -68,21 +69,30 @@ export function RegisterForm() {
       <FormField
         id="register-name"
         name="name"
-        label="Nama"
+        label="Nama lengkap"
         autoComplete="name"
-        placeholder="Nama lengkapmu"
+        placeholder="Contoh: Budi Santoso"
         error={errors.name}
         disabled={pending}
       />
       <FormField
         id="register-identifier"
         name="identifier"
-        label="Email atau nomor HP"
+        label="Username"
         autoComplete="username"
-        inputMode="email"
-        placeholder="nama@contoh.id atau 0812…"
-        hint="Dipakai untuk masuk dan memulihkan password."
+        placeholder="Contoh: budi.5a"
+        hint="Huruf kecil, angka, titik (.) atau garis bawah (_). Dipakai untuk masuk nanti."
         error={errors.identifier}
+        disabled={pending}
+      />
+      <FormField
+        id="register-class"
+        name="className"
+        label="Kelas"
+        defaultValue="Kelas 5A"
+        placeholder="Contoh: Kelas 5A"
+        hint="Memudahkan guru memantau hasil latihanmu."
+        error={errors.className}
         disabled={pending}
       />
       <FormField
@@ -92,13 +102,13 @@ export function RegisterForm() {
         label="Password"
         autoComplete="new-password"
         placeholder={`Minimal ${PASSWORD_MIN_LENGTH} karakter`}
-        hint="Gabungkan huruf dan angka."
+        hint="Buat password yang mudah kamu ingat dan jangan dibagikan ke orang lain."
         error={errors.password}
         disabled={pending}
       />
       <PlayButton type="submit" tone="green" block disabled={pending} className="mt-2">
         {pending ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : null}
-        {pending ? "Membuat akun…" : "Buat akun"}
+        {pending ? "Membuat akun…" : "Buat akun siswa"}
       </PlayButton>
     </form>
   );

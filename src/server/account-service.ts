@@ -4,8 +4,11 @@ import { APIError } from "better-auth/api";
 import { and, desc, eq, gt, lt } from "drizzle-orm";
 import { db } from "@/db";
 import { authSessions, authVerifications, users } from "@/db/schema";
-import { phoneToInternalEmail } from "@/lib/auth/internal-email";
-import { isInternalEmail } from "@/lib/auth/internal-email";
+import {
+  isInternalEmail,
+  phoneToInternalEmail,
+  usernameToInternalEmail,
+} from "@/lib/auth/internal-email";
 import {
   parseIdentifier,
   validateLogin,
@@ -21,24 +24,24 @@ export type AccountResult<T = object> =
   | {
       ok: false;
       code: "invalid" | "conflict" | "unauthorized" | "rate_limited" | "server_error";
-      field?: "name" | "identifier" | "password";
+      field?: "name" | "identifier" | "className" | "password";
       message: string;
     };
 
 /**
- * Daftar akun baru dengan email ATAU nomor HP + password, lalu langsung masuk (cookie sesi
- * Better Auth diset lewat plugin nextCookies). Validasi diulang di server.
+ * Daftar akun baru dengan username (utama untuk siswa), email, atau nomor HP + password.
  */
 export async function registerAccount(
   values: RegisterValues,
   requestHeaders: Headers,
-): Promise<AccountResult<{ user: { id: string; name: string } }>> {
+): Promise<AccountResult<{ user: { id: string; name: string; username: string | null; role: "student" | "admin" } }>> {
   const errors = validateRegister(values);
-  const firstField = (["name", "identifier", "password"] as const).find((field) => errors[field]);
+  const firstField = (["name", "identifier", "className", "password"] as const).find((field) => errors[field]);
   if (firstField) return { ok: false, code: "invalid", field: firstField, message: errors[firstField]! };
 
   const identifier = parseIdentifier(values.identifier)!;
   const name = values.name.trim();
+  const className = (values.className ?? "").trim() || "Kelas 5";
   const taken = {
     ok: false as const,
     code: "conflict" as const,
@@ -46,7 +49,9 @@ export async function registerAccount(
     message:
       identifier.kind === "email"
         ? "Email ini sudah terdaftar. Coba masuk saja."
-        : "Nomor HP ini sudah terdaftar. Coba masuk saja.",
+        : identifier.kind === "phone"
+          ? "Nomor HP ini sudah terdaftar. Coba masuk saja."
+          : "Username ini sudah dipakai siswa lain. Coba tambahkan angka atau kelas (mis. budi.5a).",
   };
 
   if (identifier.kind === "phone") {
@@ -58,7 +63,23 @@ export async function registerAccount(
     if (existing) return taken;
   }
 
-  const email = identifier.kind === "email" ? identifier.value : phoneToInternalEmail(identifier.value);
+  if (identifier.kind === "username") {
+    const [existing] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.username, identifier.value))
+      .limit(1);
+    if (existing) return taken;
+  }
+
+  const email =
+    identifier.kind === "email"
+      ? identifier.value
+      : identifier.kind === "phone"
+        ? phoneToInternalEmail(identifier.value)
+        : usernameToInternalEmail(identifier.value);
+  const username = identifier.kind === "username" ? identifier.value : null;
+
   let userId: string;
   try {
     const result = await auth.api.signUpEmail({
@@ -75,23 +96,30 @@ export async function registerAccount(
     return { ok: false, code: "server_error", message: "Akun belum bisa dibuat. Coba lagi sebentar lagi." };
   }
 
-  if (identifier.kind === "phone") {
-    try {
-      await db.update(users).set({ phoneNumber: identifier.value }).where(eq(users.id, userId));
-    } catch {
-      // Nomor yang sama didaftarkan bersamaan oleh orang lain: batalkan akun yang baru dibuat.
-      await db.delete(users).where(eq(users.id, userId));
-      return taken;
-    }
+  try {
+    await db
+      .update(users)
+      .set({
+        ...(identifier.kind === "phone" ? { phoneNumber: identifier.value } : {}),
+        ...(username ? { username } : {}),
+        className,
+      })
+      .where(eq(users.id, userId));
+  } catch {
+    await db.delete(users).where(eq(users.id, userId));
+    return taken;
   }
 
-  return { ok: true, user: { id: userId, name } };
+  return { ok: true, user: { id: userId, name, username, role: "student" } };
 }
 
 export type AccountUser = {
   id: string;
   name: string;
-  /** null untuk pengguna yang daftar dengan nomor HP saja (email internal tidak ditampilkan). */
+  username: string | null;
+  role: "student" | "admin";
+  className: string;
+  /** null untuk pengguna yang daftar dengan username/nomor HP saja. */
   email: string | null;
   phone: string | null;
   createdAt: string;
@@ -100,6 +128,9 @@ export type AccountUser = {
 type BetterAuthUser = {
   id: string;
   name: string;
+  username?: string | null;
+  role?: "student" | "admin";
+  className?: string;
   email: string;
   phoneNumber?: string | null;
   createdAt: Date | string;
@@ -109,6 +140,9 @@ function toAccountUser(user: BetterAuthUser): AccountUser {
   return {
     id: user.id,
     name: user.name,
+    username: user.username ?? null,
+    role: user.role === "admin" ? "admin" : "student",
+    className: user.className ?? "Kelas 5",
     email: isInternalEmail(user.email) ? null : user.email,
     phone: user.phoneNumber ?? null,
     createdAt: new Date(user.createdAt).toISOString(),
@@ -116,8 +150,7 @@ function toAccountUser(user: BetterAuthUser): AccountUser {
 }
 
 /**
- * Masuk dengan email ATAU nomor HP + password. Pesan gagal sengaja umum supaya tidak
- * membocorkan apakah akunnya terdaftar. Cookie sesi diset lewat plugin nextCookies.
+ * Masuk dengan username, email, atau nomor HP + password.
  */
 export async function signInAccount(
   values: LoginValues,
@@ -129,17 +162,48 @@ export async function signInAccount(
 
   const identifier = parseIdentifier(values.identifier)!;
   try {
+    let emailForSignIn: string | null = null;
+    if (identifier.kind === "email") {
+      emailForSignIn = identifier.value;
+    } else if (identifier.kind === "username") {
+      const [found] = await db
+        .select({ email: users.email })
+        .from(users)
+        .where(eq(users.username, identifier.value))
+        .limit(1);
+      if (!found) {
+        return { ok: false, code: "unauthorized", message: "Username atau password salah. Coba lagi." };
+      }
+      emailForSignIn = found.email;
+    }
+
     const result =
-      identifier.kind === "email"
-        ? await auth.api.signInEmail({
-            body: { email: identifier.value, password: values.password, rememberMe: true },
-            headers: requestHeaders,
-          })
-        : await auth.api.signInPhoneNumber({
+      identifier.kind === "phone"
+        ? await auth.api.signInPhoneNumber({
             body: { phoneNumber: identifier.value, password: values.password, rememberMe: true },
             headers: requestHeaders,
+          })
+        : await auth.api.signInEmail({
+            body: { email: emailForSignIn!, password: values.password, rememberMe: true },
+            headers: requestHeaders,
           });
-    return { ok: true, user: toAccountUser(result.user as BetterAuthUser) };
+
+    const [dbUser] = await db
+      .select({
+        id: users.id,
+        name: users.name,
+        username: users.username,
+        role: users.role,
+        className: users.className,
+        email: users.email,
+        phoneNumber: users.phoneNumber,
+        createdAt: users.createdAt,
+      })
+      .from(users)
+      .where(eq(users.id, result.user.id))
+      .limit(1);
+
+    return { ok: true, user: toAccountUser(dbUser ?? (result.user as BetterAuthUser)) };
   } catch (error) {
     if (error instanceof APIError) {
       if (error.status === "TOO_MANY_REQUESTS") {
@@ -149,7 +213,7 @@ export async function signInAccount(
           message: "Terlalu banyak percobaan masuk. Tunggu sebentar lalu coba lagi.",
         };
       }
-      return { ok: false, code: "unauthorized", message: "Email/nomor HP atau password salah. Coba lagi." };
+      return { ok: false, code: "unauthorized", message: "Username atau password salah. Coba lagi." };
     }
     console.error(error);
     return { ok: false, code: "server_error", message: "Belum bisa masuk. Coba lagi sebentar lagi." };
@@ -251,12 +315,16 @@ export async function purgeExpiredAuthRecords() {
 }
 
 /** Email akun untuk identitas yang diketik (akun nomor HP memakai email internalnya). */
-async function resolveAccountEmail(identifier: { kind: "email" | "phone"; value: string }) {
+async function resolveAccountEmail(identifier: { kind: "email" | "phone" | "username"; value: string }) {
   if (identifier.kind === "email") return identifier.value;
   const [row] = await db
     .select({ email: users.email })
     .from(users)
-    .where(eq(users.phoneNumber, identifier.value))
+    .where(
+      identifier.kind === "phone"
+        ? eq(users.phoneNumber, identifier.value)
+        : eq(users.username, identifier.value),
+    )
     .limit(1);
   return row?.email ?? null;
 }

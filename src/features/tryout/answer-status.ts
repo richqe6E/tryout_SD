@@ -10,10 +10,15 @@ export const STATUS_LABEL: Record<QuestionStatus, string> = {
   empty: "Belum dijawab",
 };
 
+export function hasAnswerValue(answer: AnswerState | undefined): boolean {
+  if (!answer) return false;
+  return Boolean(answer.selectedOptionId) || Boolean(answer.textAnswer?.trim());
+}
+
 /** Ragu-ragu diprioritaskan supaya soal yang perlu dicek ulang selalu menonjol. */
 export function getQuestionStatus(answer: AnswerState | undefined): QuestionStatus {
   if (answer?.isFlagged) return "flagged";
-  if (answer?.selectedOptionId) return "answered";
+  if (hasAnswerValue(answer)) return "answered";
   return "empty";
 }
 
@@ -22,7 +27,7 @@ export function countAnswers(questions: TryoutQuestion[], answers: Record<string
   let flagged = 0;
   for (const question of questions) {
     const answer = answers[question.id];
-    if (answer?.selectedOptionId) answered += 1;
+    if (hasAnswerValue(answer)) answered += 1;
     if (answer?.isFlagged) flagged += 1;
   }
   return { answered, flagged, empty: questions.length - answered };

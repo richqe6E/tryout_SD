@@ -26,6 +26,7 @@ export async function PUT(
     sessionId,
     questionId,
     selectedOptionId: (body.selectedOptionId ?? null) as string | null,
+    textAnswer: typeof body.textAnswer === "string" || body.textAnswer === null ? body.textAnswer : undefined,
     isFlagged: body.isFlagged === true,
     lastOrderNumber: typeof body.lastOrderNumber === "number" ? body.lastOrderNumber : undefined,
   });
