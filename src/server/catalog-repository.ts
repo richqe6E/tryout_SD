@@ -10,27 +10,40 @@ import type { Difficulty, QuestionType, SubjectCatalogItem } from "@/lib/tryout/
 export const SUBJECT_CATALOG_TAG = "subject-catalog";
 
 /**
- * Mapel aktif (urut `position`) beserta jumlah soal AKTIF per tingkat kesulitan dan tipe soal.
+ * Mapel aktif (urut `position`) beserta jumlah soal AKTIF di bank soal dan komposisi per sesi
+ * (jumlah slot indikator unik `kisi_number` per jenis soal).
  */
 export async function getSubjectCatalog(): Promise<SubjectCatalogItem[]> {
   "use cache";
   cacheLife("minutes");
   cacheTag(SUBJECT_CATALOG_TAG);
 
-  const rows = await db
-    .select({
-      slug: subjects.slug,
-      name: subjects.name,
-      description: subjects.description,
-      difficulty: questions.difficulty,
-      questionType: questions.questionType,
-      count: sql<number>`count(${questions.id})::int`,
-    })
-    .from(subjects)
-    .leftJoin(questions, and(eq(questions.subjectId, subjects.id), eq(questions.isActive, true)))
-    .where(eq(subjects.isActive, true))
-    .groupBy(subjects.id, questions.difficulty, questions.questionType)
-    .orderBy(asc(subjects.position), asc(subjects.name));
+  const [rows, slotRows] = await Promise.all([
+    db
+      .select({
+        slug: subjects.slug,
+        name: subjects.name,
+        description: subjects.description,
+        difficulty: questions.difficulty,
+        questionType: questions.questionType,
+        count: sql<number>`count(${questions.id})::int`,
+      })
+      .from(subjects)
+      .leftJoin(questions, and(eq(questions.subjectId, subjects.id), eq(questions.isActive, true)))
+      .where(eq(subjects.isActive, true))
+      .groupBy(subjects.id, questions.difficulty, questions.questionType)
+      .orderBy(asc(subjects.position), asc(subjects.name)),
+    db
+      .select({
+        slug: subjects.slug,
+        questionType: questions.questionType,
+        slotCount: sql<number>`count(distinct coalesce(${questions.kisiNumber}::text, ${questions.id}::text))::int`,
+      })
+      .from(subjects)
+      .innerJoin(questions, and(eq(questions.subjectId, subjects.id), eq(questions.isActive, true)))
+      .where(eq(subjects.isActive, true))
+      .groupBy(subjects.id, questions.questionType),
+  ]);
 
   const bySlug = new Map<string, SubjectCatalogItem>();
   for (const row of rows) {
@@ -43,6 +56,8 @@ export async function getSubjectCatalog(): Promise<SubjectCatalogItem[]> {
         counts: { mudah: 0, sedang: 0, sulit: 0 },
         typeCounts: { pg: 0, isian: 0, esai: 0 },
         total: 0,
+        examQuestionCount: 0,
+        examTypeCounts: { pg: 0, isian: 0, esai: 0 },
       };
       bySlug.set(row.slug, item);
     }
@@ -54,5 +69,14 @@ export async function getSubjectCatalog(): Promise<SubjectCatalogItem[]> {
       item.typeCounts[row.questionType as QuestionType] += row.count;
     }
   }
+
+  for (const slot of slotRows) {
+    const item = bySlug.get(slot.slug);
+    if (!item || !slot.questionType) continue;
+    const type = slot.questionType as QuestionType;
+    if (item.examTypeCounts) item.examTypeCounts[type] = slot.slotCount;
+    item.examQuestionCount = (item.examQuestionCount ?? 0) + slot.slotCount;
+  }
+
   return [...bySlug.values()];
 }

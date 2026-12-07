@@ -1,9 +1,9 @@
 import "server-only";
 
-import { randomInt } from "node:crypto";
 import { and, asc, eq, max, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { questions, sessionQuestions, tryoutSessions } from "@/db/schema";
+import { cryptoShuffle, pickStratifiedSlots } from "@/lib/tryout/randomize";
 import type { Difficulty } from "@/lib/tryout/types";
 
 type PickInput = {
@@ -11,14 +11,15 @@ type PickInput = {
   subjectId: string;
   difficulty: Difficulty;
   count: number;
-  /** Bila true, ambil seluruh paket lengkap sesuai kisi-kisi (PG -> Isian -> Esai, urut nomor kisi-kisi). */
+  /** Bila true, ambil 1 variasi acak per indikator kisi-kisi (PG acak -> Isian acak -> Esai acak). */
   fullModule?: boolean;
 };
 
 /**
  * Ambil soal untuk sesi baru:
- * - Mode paket lengkap (`fullModule: true`): ambil seluruh soal aktif mapel tersebut urut PG -> Isian -> Esai.
- * - Mode latihan per tingkat kesulitan: undi anti-ulang seperti sebelumnya.
+ * - Mode paket lengkap (`fullModule: true`): pilih 1 variasi acak anti-ulang untuk setiap slot
+ *   `(questionType, kisiNumber)` milik mapel, lalu acak urutan di dalam bagian PG -> Isian -> Esai.
+ * - Mode latihan per tingkat kesulitan: undi anti-ulang dari seluruh bank soal tingkat tersebut + acak.
  */
 export async function pickQuestions({
   userId,
@@ -28,17 +29,37 @@ export async function pickQuestions({
   fullModule = false,
 }: PickInput): Promise<string[]> {
   if (fullModule) {
+    const seen = db
+      .select({
+        questionId: sessionQuestions.questionId,
+        lastSeen: max(tryoutSessions.startedAt).as("last_seen"),
+      })
+      .from(sessionQuestions)
+      .innerJoin(tryoutSessions, eq(tryoutSessions.id, sessionQuestions.sessionId))
+      .where(and(eq(tryoutSessions.userId, userId), eq(tryoutSessions.subjectId, subjectId)))
+      .groupBy(sessionQuestions.questionId)
+      .as("seen");
+
     const rows = await db
-      .select({ id: questions.id })
+      .select({
+        id: questions.id,
+        questionType: questions.questionType,
+        kisiNumber: questions.kisiNumber,
+        lastSeen: seen.lastSeen,
+      })
       .from(questions)
-      .where(and(eq(questions.subjectId, subjectId), eq(questions.isActive, true)))
-      .orderBy(
-        sql`CASE ${questions.questionType} WHEN 'pg' THEN 1 WHEN 'isian' THEN 2 ELSE 3 END`,
-        sql`${questions.kisiNumber} ASC NULLS LAST`,
-        asc(questions.createdAt),
-      )
-      .limit(count);
-    return rows.map((row) => row.id);
+      .leftJoin(seen, eq(seen.questionId, questions.id))
+      .where(and(eq(questions.subjectId, subjectId), eq(questions.isActive, true)));
+
+    return pickStratifiedSlots(
+      rows.map((row) => ({
+        id: row.id,
+        questionType: row.questionType,
+        kisiNumber: row.kisiNumber,
+        lastSeenMs: row.lastSeen ? new Date(row.lastSeen).getTime() : null,
+      })),
+      count,
+    );
   }
 
   const seen = db
@@ -48,13 +69,7 @@ export async function pickQuestions({
     })
     .from(sessionQuestions)
     .innerJoin(tryoutSessions, eq(tryoutSessions.id, sessionQuestions.sessionId))
-    .where(
-      and(
-        eq(tryoutSessions.userId, userId),
-        eq(tryoutSessions.subjectId, subjectId),
-        eq(tryoutSessions.difficulty, difficulty),
-      ),
-    )
+    .where(and(eq(tryoutSessions.userId, userId), eq(tryoutSessions.subjectId, subjectId)))
     .groupBy(sessionQuestions.questionId)
     .as("seen");
 
@@ -72,15 +87,5 @@ export async function pickQuestions({
     .orderBy(sql`${seen.lastSeen} ASC NULLS FIRST`, sql`random()`, asc(questions.id))
     .limit(count);
 
-  return shuffle(rows.map((row) => row.id));
-}
-
-/** Fisher–Yates dengan sumber acak kriptografis. */
-function shuffle<T>(items: T[]): T[] {
-  const result = [...items];
-  for (let index = result.length - 1; index > 0; index -= 1) {
-    const swap = randomInt(index + 1);
-    [result[index], result[swap]] = [result[swap], result[index]];
-  }
-  return result;
+  return cryptoShuffle(rows.map((row) => row.id));
 }

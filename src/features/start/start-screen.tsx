@@ -48,10 +48,15 @@ export function StartScreen({ subjects, settings }: { subjects: SubjectOption[];
   const totalInSubject = subject
     ? (subject.total ?? subject.counts.mudah + subject.counts.sedang + subject.counts.sulit)
     : 0;
+  const fullSessionCount = subject
+    ? subject.examQuestionCount && subject.examQuestionCount > 0
+      ? subject.examQuestionCount
+      : Math.min(totalInSubject, 25)
+    : 0;
   const available =
     mode === "full" ? totalInSubject : subject ? subject.counts[difficulty] : 0;
   const questionCount =
-    mode === "full" ? totalInSubject : Math.min(settings.defaultQuestionCount, available);
+    mode === "full" ? fullSessionCount : Math.min(settings.defaultQuestionCount, available);
   const durationMinutes =
     mode === "full" ? 60 : Math.round(settings.defaultDurationSeconds / 60);
 
@@ -171,8 +176,8 @@ export function StartScreen({ subjects, settings }: { subjects: SubjectOption[];
                   </Badge>
                 </span>
                 <span className="text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
-                  Semua soal modul urut PG → Isian Singkat → Esai (60 menit), persis seperti ujian
-                  semester.
+                  1 soal acak per indikator kisi-kisi (PG → Isian → Esai, 60 menit) — soal dan
+                  pilihan A–D selalu berbeda tiap sesi &amp; tiap siswa.
                 </span>
               </span>
               {mode === "full" ? (
@@ -230,9 +235,12 @@ export function StartScreen({ subjects, settings }: { subjects: SubjectOption[];
             ) : (
               <>
                 <strong className="font-bold text-foreground">{subject.name}</strong> ·{" "}
-                {mode === "full" ? "Paket Lengkap" : DIFFICULTY_LABEL[difficulty]} ·{" "}
-                <strong className="font-bold text-foreground">{questionCount} soal</strong> ·{" "}
-                {durationMinutes} menit
+                {mode === "full" ? "Paket Lengkap Acak" : DIFFICULTY_LABEL[difficulty]} ·{" "}
+                <strong className="font-bold text-foreground">{questionCount} soal</strong>
+                {mode === "full" && totalInSubject > questionCount
+                  ? ` (dari bank ${totalInSubject} soal)`
+                  : ""}{" "}
+                · {durationMinutes} menit
               </>
             )}
           </p>

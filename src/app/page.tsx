@@ -70,8 +70,8 @@ async function HomeContent() {
                 <BookOpenCheck aria-hidden="true" className="size-4" />
               </span>
               <div>
-                <p className="text-xs font-extrabold text-foreground">6 Modul · 145 Soal</p>
-                <p className="text-xs leading-snug text-muted-foreground">PG, Isian Singkat &amp; Esai</p>
+                <p className="text-xs font-extrabold text-foreground">6 Modul · 435 Soal</p>
+                <p className="text-xs leading-snug text-muted-foreground">PG, Isian &amp; Esai acak tiap sesi</p>
               </div>
             </div>
             <div className="flex items-start gap-2.5 sm:flex-col sm:gap-1.5">

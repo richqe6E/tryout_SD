@@ -30,12 +30,16 @@ export type QuestionOption = {
   text: string;
 };
 
-/** Mapel di halaman pilih tryout beserta jumlah soal aktif per tingkat & tipe. */
+/** Mapel di halaman pilih tryout beserta jumlah soal aktif per tingkat, tipe, & paket per sesi. */
 export type SubjectCatalogItem = Subject & {
   counts: Record<Difficulty, number>;
   typeCounts?: Record<QuestionType, number>;
-  /** Total soal aktif di semua tingkat. */
+  /** Total soal aktif di bank soal (semua variasi & tingkat). */
   total: number;
+  /** Jumlah soal yang diujikan per sesi Paket Lengkap (1 soal acak per indikator kisi-kisi). */
+  examQuestionCount?: number;
+  /** Komposisi soal per sesi Paket Lengkap (PG, Isian, Esai). */
+  examTypeCounts?: Record<QuestionType, number>;
 };
 
 /** Soal di dalam satu sesi, sudah urut sesuai `order_number`. */

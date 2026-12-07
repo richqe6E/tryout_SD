@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, asc, desc, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { shuffleOptionsForSession } from "@/lib/tryout/randomize";
 import type { ReviewFilter } from "@/lib/tryout/review-filter";
 import { answers, options, questions, sessionQuestions, subjects, tryoutSessions } from "@/db/schema";
 import { expireIfNeeded, expireOverdueForUser } from "@/server/tryout-service";
@@ -128,7 +129,7 @@ export async function getSessionForUser(sessionId: string, userId: string): Prom
       visualKey: question.visualKey,
       maxPoints: question.maxPoints,
       text: question.text,
-      options: optionsByQuestion.get(question.id) ?? [],
+      options: shuffleOptionsForSession(sessionId, question.id, optionsByQuestion.get(question.id) ?? []),
     })),
     answers: answerMap,
     lastOrderNumber: row.lastOrderNumber,
@@ -180,7 +181,11 @@ async function getReviewQuestions(sessionId: string): Promise<ReviewQuestion[]> 
     : [];
 
   return questionRows.map((question) => {
-    const own = optionRows.filter((option) => option.questionId === question.id);
+    const own = shuffleOptionsForSession(
+      sessionId,
+      question.id,
+      optionRows.filter((option) => option.questionId === question.id),
+    );
     return {
       id: question.id,
       orderNumber: question.orderNumber,

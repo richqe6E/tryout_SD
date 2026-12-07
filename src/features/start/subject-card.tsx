@@ -9,14 +9,18 @@ export type SubjectOption = Subject & {
   counts: Record<Difficulty, number>;
   typeCounts?: Record<QuestionType, number>;
   total?: number;
+  examQuestionCount?: number;
+  examTypeCounts?: Record<QuestionType, number>;
 };
 
 /** Kartu pilihan 1 dari 6 modul kisi-kisi SD Kelas 5 Semester 1. */
 export function SubjectCard({ subject }: { subject: SubjectOption }) {
   const total = subject.total ?? subject.counts.mudah + subject.counts.sedang + subject.counts.sulit;
-  const pg = subject.typeCounts?.pg ?? 0;
-  const isian = subject.typeCounts?.isian ?? 0;
-  const esai = subject.typeCounts?.esai ?? 0;
+  const examCount = subject.examQuestionCount && subject.examQuestionCount > 0 ? subject.examQuestionCount : total;
+  const sessionTypes = subject.examTypeCounts ?? subject.typeCounts;
+  const pg = sessionTypes?.pg ?? 0;
+  const isian = sessionTypes?.isian ?? 0;
+  const esai = sessionTypes?.esai ?? 0;
 
   return (
     <ChoiceCard
@@ -40,8 +44,13 @@ export function SubjectCard({ subject }: { subject: SubjectOption }) {
           ) : (
             <>
               <Badge className="h-5 rounded-full bg-play-blue-soft px-2 text-[11px] font-extrabold text-play-blue-ink">
-                {total} Soal
+                Bank {total} Soal
               </Badge>
+              {examCount < total ? (
+                <Badge className="h-5 rounded-full bg-play-green-soft px-2 text-[11px] font-extrabold text-play-green-ink">
+                  {examCount} Acak/Sesi
+                </Badge>
+              ) : null}
               {pg > 0 ? (
                 <Badge
                   variant="secondary"
