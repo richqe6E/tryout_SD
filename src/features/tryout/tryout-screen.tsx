@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Keyboard, PenLine, Send, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
+import { InfoPopover } from "@/components/info-popover";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -356,21 +358,49 @@ export function TryoutScreen({ session, saved }: TryoutScreenProps) {
   const segments = qType === "esai" && textAnswer.trim() ? parseAnswerSegments(textAnswer) : null;
 
   return (
-    <div data-font-scale={fontScale} className="flex min-h-dvh flex-col bg-muted/30 text-foreground">
+    <div data-font-scale={fontScale} className="flex min-h-dvh flex-col text-foreground">
       <TryoutTopBar
         answered={counts.answered}
         total={total}
         onOpenPanel={() => setPanelOpen(true)}
-        trailing={<TimerChip remaining={remaining} />}
+        trailing={
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <ThemeSwitcher compact className="hidden md:inline-flex" />
+            <InfoPopover
+              title="Panduan Singkat Ujian"
+              subtitle="Tips nyaman menjawab soal"
+              ariaLabel="Bantuan & pintasan ujian"
+            >
+              <ul className="flex flex-col gap-2.5 text-xs sm:text-sm">
+                <li className="flex items-start gap-2">
+                  <Keyboard aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <span>
+                    <strong className="text-foreground">Pintasan Keyboard:</strong> Tekan huruf{" "}
+                    <strong>A–D</strong> atau angka <strong>1–4</strong> untuk memilih jawaban PG.
+                  </span>
+                </li>
+                <li>
+                  <strong className="text-foreground">Ukuran Huruf:</strong> Gunakan tombol{" "}
+                  <strong>− T Normal +</strong> untuk memperbesar atau memperkecil tulisan soal.
+                </li>
+                <li>
+                  <strong className="text-foreground">Esai &amp; Isian:</strong> Tulis jawaban
+                  dengan koma/titik yang jelas; sistem menganalisis kata kunci &amp; struktur kalimatmu.
+                </li>
+              </ul>
+            </InfoPopover>
+            <TimerChip remaining={remaining} />
+          </div>
+        }
         leading={
           <button
             type="button"
             onClick={() => (examMode ? setSubmitOpen(true) : setExitOpen(true))}
             aria-label={examMode ? "Kumpulkan ujian" : "Keluar dari tryout"}
             aria-haspopup="dialog"
-            className="inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-11"
+            className="glass-pill inline-flex size-9 items-center justify-center rounded-full text-foreground transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-10"
           >
-            <X aria-hidden="true" className="size-5 sm:size-6" />
+            <X aria-hidden="true" className="size-4 sm:size-5" />
           </button>
         }
       />
@@ -404,15 +434,12 @@ export function TryoutScreen({ session, saved }: TryoutScreenProps) {
           footnote={
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               {qType === "pg" ? (
-                <p className="hidden items-center gap-1.5 text-xs font-medium text-muted-foreground md:flex">
-                  <Keyboard aria-hidden="true" className="size-4" />
-                  Pintasan keyboard: tekan A–D atau 1–4 untuk memilih jawaban.
-                </p>
+                <span />
               ) : (
                 <p className="text-xs font-medium text-muted-foreground">
                   {wordCount} kata
                   {segments
-                    ? ` · ${segments.sentences.length} kalimat · ${segments.clauses.length} bagian terdeteksi`
+                    ? ` · ${segments.sentences.length} kalimat · ${segments.clauses.length} bagian`
                     : ""}
                 </p>
               )}
@@ -550,7 +577,7 @@ export function TryoutScreen({ session, saved }: TryoutScreenProps) {
               current.focus();
             }
           }}
-          className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-3xl border-t-2 border-play-line bg-white p-0 pb-[env(safe-area-inset-bottom)] shadow-none"
+          className="glass-card-strong max-h-[85dvh] gap-0 overflow-y-auto rounded-t-3xl p-0 pb-[env(safe-area-inset-bottom)] shadow-none"
         >
           <div aria-hidden="true" className="mx-auto mt-3 h-1.5 w-12 shrink-0 rounded-full bg-play-line" />
           <SheetDescription className="sr-only">Pilih nomor untuk membuka soal.</SheetDescription>

@@ -68,7 +68,7 @@ export function ReviewQuestionCard({
     <Card
       id={`soal-${question.orderNumber}`}
       aria-labelledby={titleId}
-      className="scroll-mt-24 gap-4 rounded-2xl border border-border bg-card py-4 shadow-2xs ring-0 sm:py-5"
+      className="glass-card scroll-mt-24 gap-4 rounded-3xl py-5 ring-0 sm:py-6"
     >
       <CardHeader className="flex flex-col gap-2 px-4 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-2">

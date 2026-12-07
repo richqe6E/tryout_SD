@@ -23,7 +23,7 @@ function ProgressMeter({ answered, total }: { answered: number; total: number })
       className="relative h-3 w-full overflow-hidden rounded-full bg-play-line sm:h-3.5"
     >
       <ProgressPrimitive.Indicator
-        className="relative h-full rounded-full bg-play-green transition-[width] duration-300 ease-out after:absolute after:inset-x-2 after:top-0.5 after:h-1 after:rounded-full after:bg-white/30"
+        className="relative h-full rounded-full bg-primary transition-[width] duration-300 ease-out after:absolute after:inset-x-2 after:top-0.5 after:h-1 after:rounded-full after:bg-white/30"
         style={{ width: `${percent}%` }}
       />
     </ProgressPrimitive.Root>
@@ -32,7 +32,7 @@ function ProgressMeter({ answered, total }: { answered: number; total: number })
 
 export function TryoutTopBar({ answered, total, leading, trailing, onOpenPanel }: TryoutTopBarProps) {
   return (
-    <header className="scroll-edge sticky top-0 z-20 border-b border-border/80 bg-white/95 backdrop-blur-md">
+    <header className="scroll-edge sticky top-0 z-20 glass-bar border-b">
       <div className="mx-auto grid w-full max-w-[1100px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 px-3 py-2.5 sm:gap-4 sm:px-5 sm:py-3 md:px-8">
         <div className="flex items-center">{leading}</div>
 

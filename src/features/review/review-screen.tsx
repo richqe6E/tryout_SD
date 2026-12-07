@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Mascot } from "@/components/mascot";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Badge } from "@/components/ui/badge";
 import { PlayButton } from "@/components/ui/play-button";
 import { useSubmittedAnswers } from "@/features/result/use-submitted-answers";
@@ -72,16 +73,16 @@ export function ReviewScreen({ review }: { review: TryoutReview }) {
       : review.questions.filter((question) => outcomes[question.id] === filter);
 
   return (
-    <div data-font-scale={fontScale} className="flex min-h-dvh flex-col bg-muted/30 text-foreground">
-      <header className="scroll-edge sticky top-0 z-20 border-b border-border/80 bg-white/95 backdrop-blur-md">
+    <div data-font-scale={fontScale} className="flex min-h-dvh flex-col text-foreground">
+      <header className="scroll-edge sticky top-0 z-20 glass-bar border-b">
         <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5 sm:py-3 md:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <Link
               href={`/tryout/${review.sessionId}/hasil`}
               aria-label="Kembali ke hasil"
-              className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-11"
+              className="glass-pill inline-flex size-9 shrink-0 items-center justify-center rounded-full text-foreground transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-10"
             >
-              <ArrowLeft aria-hidden="true" className="size-5 sm:size-6" />
+              <ArrowLeft aria-hidden="true" className="size-4 sm:size-5" />
             </Link>
             <div className="min-w-0">
               <h1 className="truncate font-heading text-lg font-extrabold tracking-tight sm:text-2xl">
@@ -92,14 +93,17 @@ export function ReviewScreen({ review }: { review: TryoutReview }) {
               </p>
             </div>
           </div>
-          <TextSizeControl scale={fontScale} onChange={setFontScale} />
+          <div className="flex items-center gap-2">
+            <ThemeSwitcher compact className="hidden sm:inline-flex" />
+            <TextSizeControl scale={fontScale} onChange={setFontScale} />
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-3.5 pt-4 pb-12 sm:px-5 md:px-8">
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 px-3.5 pt-5 pb-12 sm:px-5 md:px-8">
         {ready ? (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-2xs sm:p-4">
+            <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-3xl p-4 sm:p-5">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge className="h-6 rounded-full bg-play-green-soft px-2.5 text-xs font-bold text-play-green-ink">
                   {correct} Benar

@@ -19,7 +19,9 @@ import {
 } from "lucide-react";
 import { cn } from "cn";
 import { Mascot } from "@/components/mascot";
+import { StudentAvatarHero } from "@/components/student-avatar-hero";
 import { SubjectIcon } from "@/components/subject-icon";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { PlayButton } from "@/components/ui/play-button";
@@ -58,9 +60,9 @@ function StatCard({
   icon: typeof CircleCheck;
 }) {
   return (
-    <li className={cn("flex flex-col overflow-hidden rounded-2xl border-2", STAT_TONE[tone])}>
+    <li className={cn("glass-card flex flex-col overflow-hidden rounded-2xl border", STAT_TONE[tone])}>
       <p className="py-1.5 text-center text-[11px] font-extrabold tracking-wider uppercase">{label}</p>
-      <p className="m-0.5 mt-0 flex items-center justify-center gap-1.5 rounded-xl bg-white py-3 font-heading text-lg font-extrabold tabular-nums sm:text-xl">
+      <p className="m-1 mt-0 flex items-center justify-center gap-1.5 rounded-xl bg-background/75 py-3 font-heading text-lg font-extrabold tabular-nums sm:text-xl">
         <Icon aria-hidden="true" className="size-4 shrink-0 max-[359px]:hidden sm:size-5" />
         {value}
       </p>
@@ -130,18 +132,14 @@ export function ResultScreen({ review, timedOut }: ResultScreenProps) {
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center gap-5 px-4 py-8 text-center sm:gap-6 sm:py-12">
+    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center gap-5 px-4 py-6 text-center sm:gap-6 sm:py-10">
+      <div className="flex w-full justify-end">
+        <ThemeSwitcher compact />
+      </div>
+
       {celebrate ? (
-        <div className="flex flex-col items-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/assets/award.gif"
-            alt="Piala prestasi"
-            width={112}
-            height={112}
-            className="size-24 rounded-2xl object-contain motion-reduce:hidden sm:size-28"
-          />
-          <Mascot mood="proud" className="hidden size-24 motion-reduce:block sm:size-28" />
+        <div className="relative flex flex-col items-center">
+          <StudentAvatarHero size="lg" interactive={false} />
         </div>
       ) : (
         <Mascot

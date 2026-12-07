@@ -2,34 +2,34 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.dark *, [data-app-theme="midnight"] *));
 
 @theme static {
-  /* Palet ceria ala aplikasi belajar (selaras token DesainPakeAI --color-play-*) */
-  --color-play-green: #58cc02;
-  --color-play-green-strong: #43a000;
-  --color-play-green-shade: #357f00;
-  --color-play-green-soft: #d7ffb8;
-  --color-play-green-ink: #2f6b00;
-  --color-play-blue: #1cb0f6;
-  --color-play-blue-strong: #1290d0;
-  --color-play-blue-shade: #0e6fa3;
-  --color-play-blue-soft: #ddf4ff;
-  --color-play-blue-ink: #0b6a9e;
-  --color-play-red: #ff4b4b;
-  --color-play-red-soft: #ffdfe0;
-  --color-play-red-ink: #b42323;
-  --color-play-gold: #ffc800;
-  --color-play-gold-shade: #e0a800;
-  --color-play-gold-soft: #fff5d3;
-  --color-play-gold-ink: #8a5a00;
-  --color-play-ink: #2b3440;
-  --color-play-ink-muted: #5b6676;
-  --color-play-ink-faint: #98a2b3;
-  --color-play-line: #e4e7ec;
-  --color-play-polar: #f6f8fa;
+  /* Palet semantik ceria & terukur */
+  --color-play-green: #10b981;
+  --color-play-green-strong: #0e9f6e;
+  --color-play-green-shade: #0a7e56;
+  --color-play-green-soft: #d1fae5;
+  --color-play-green-ink: #065f46;
+  --color-play-blue: #0ea5e9;
+  --color-play-blue-strong: #0284c7;
+  --color-play-blue-shade: #0369a1;
+  --color-play-blue-soft: #e0f2fe;
+  --color-play-blue-ink: #075985;
+  --color-play-red: #f43f5e;
+  --color-play-red-soft: #ffe4e6;
+  --color-play-red-ink: #be123c;
+  --color-play-gold: #f59e0b;
+  --color-play-gold-shade: #d97706;
+  --color-play-gold-soft: #fef3c7;
+  --color-play-gold-ink: #92400e;
+  --color-play-ink: #1e293b;
+  --color-play-ink-muted: #526277;
+  --color-play-ink-faint: #94a3b8;
+  --color-play-line: #e2e8f0;
+  --color-play-polar: #f8fafc;
   --color-play-snow: #ffffff;
-  /* Warna tambahan agar 6 mata pelajaran masing-masing punya identitas unik */
+  /* 6 warna identitas mata pelajaran */
   --color-subject-purple-soft: #f3e8ff;
   --color-subject-purple-ink: #6b21a8;
   --color-subject-teal-soft: #ccfbf1;
@@ -48,6 +48,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -77,7 +78,7 @@
   @keyframes tryout-enter {
     from {
       opacity: 0;
-      transform: translateX(24px);
+      transform: translateX(20px);
     }
     to {
       opacity: 1;
@@ -117,7 +118,7 @@
       transform: scale(1);
     }
     50% {
-      transform: scale(1.15);
+      transform: scale(1.12);
     }
     100% {
       transform: scale(1);
@@ -126,11 +127,11 @@
   @keyframes tryout-bounce {
     0% {
       opacity: 0;
-      transform: scale(0.6);
+      transform: scale(0.75);
     }
     60% {
       opacity: 1;
-      transform: scale(1.08);
+      transform: scale(1.04);
     }
     100% {
       opacity: 1;
@@ -139,32 +140,149 @@
   }
 }
 
-:root {
-  --background: #ffffff;
-  --foreground: #2b3440;
-  --card: #ffffff;
-  --card-foreground: #2b3440;
-  --popover: #ffffff;
-  --popover-foreground: #2b3440;
-  --primary: #43a000;
+/* ============================================================================
+   TEMA 1 (DEFAULT): MINT GLASS — Luxury Soft-Pastel Glassmorphism (Ref Gambar 4)
+   ============================================================================ */
+:root,
+[data-app-theme="mint"] {
+  --background: #eff8f4;
+  --foreground: #172a26;
+  --card: rgba(255, 255, 255, 0.76);
+  --card-foreground: #172a26;
+  --popover: rgba(255, 255, 255, 0.94);
+  --popover-foreground: #172a26;
+  --primary: #0e9f6e;
+  --primary-hover: #0a7e56;
   --primary-foreground: #ffffff;
-  --secondary: #f6f8fa;
-  --secondary-foreground: #2b3440;
-  --muted: #f6f8fa;
-  --muted-foreground: #5b6676;
-  --accent: #ddf4ff;
-  --accent-foreground: #0b6a9e;
-  --destructive: #c62828;
+  --secondary: rgba(255, 255, 255, 0.65);
+  --secondary-foreground: #172a26;
+  --muted: rgba(236, 247, 242, 0.78);
+  --muted-foreground: #506861;
+  --accent: #d8f5ea;
+  --accent-foreground: #065f46;
+  --destructive: #d92d48;
   --destructive-foreground: #ffffff;
-  --border: #e4e7ec;
-  --input: #d0d5dd;
-  --ring: #1cb0f6;
-  --radius: 1rem;
+  --border: rgba(16, 86, 65, 0.11);
+  --input: rgba(16, 86, 65, 0.16);
+  --ring: #0e9f6e;
+  --radius: 1.125rem;
+
+  --app-canvas:
+    radial-gradient(62% 52% at 6% 4%, rgba(167, 243, 208, 0.62) 0%, transparent 72%),
+    radial-gradient(54% 48% at 96% 8%, rgba(254, 232, 214, 0.65) 0%, transparent 70%),
+    radial-gradient(58% 54% at 50% 100%, rgba(209, 250, 229, 0.55) 0%, transparent 72%),
+    linear-gradient(180deg, #f3faf6 0%, #faf9f5 55%, #eef7f3 100%);
+  --glass-bg: rgba(255, 255, 255, 0.68);
+  --glass-bg-strong: rgba(255, 255, 255, 0.88);
+  --glass-bar-bg: rgba(250, 253, 251, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.85);
+  --glass-ring: rgba(14, 159, 110, 0.14);
+  --glass-shadow: 0 12px 34px -14px rgba(15, 76, 58, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --hero-gradient: linear-gradient(145deg, rgba(209, 250, 229, 0.78) 0%, rgba(255, 255, 255, 0.82) 55%, rgba(254, 240, 226, 0.62) 100%);
 
   /* Skala huruf bacaan & soal fluida di semua device (bisa disesuaikan A- / A / A+) */
-  --text-reading: clamp(0.875rem, 0.84rem + 0.25vw, 1rem);
-  --text-question: clamp(1rem, 0.94rem + 0.38vw, 1.2rem);
+  --text-reading: clamp(0.9rem, 0.86rem + 0.25vw, 1.02rem);
+  --text-question: clamp(1.02rem, 0.96rem + 0.38vw, 1.22rem);
   --text-option: clamp(0.9375rem, 0.9rem + 0.25vw, 1.0625rem);
+}
+
+/* ============================================================================
+   TEMA 2: PEACH CREAM — Warm Pastel Luxury Glassmorphism (Ref Gambar 4 kanan)
+   ============================================================================ */
+[data-app-theme="peach"] {
+  --background: #fdf6ef;
+  --foreground: #2f1f18;
+  --card: rgba(255, 253, 250, 0.78);
+  --card-foreground: #2f1f18;
+  --popover: rgba(255, 253, 250, 0.96);
+  --popover-foreground: #2f1f18;
+  --primary: #df6339;
+  --primary-hover: #c44e26;
+  --primary-foreground: #ffffff;
+  --secondary: rgba(255, 250, 244, 0.7);
+  --secondary-foreground: #2f1f18;
+  --muted: rgba(254, 241, 229, 0.78);
+  --muted-foreground: #74594c;
+  --accent: #fee5d4;
+  --accent-foreground: #9a3412;
+  --destructive: #d92d48;
+  --destructive-foreground: #ffffff;
+  --border: rgba(154, 52, 18, 0.11);
+  --input: rgba(154, 52, 18, 0.16);
+  --ring: #df6339;
+
+  --app-canvas:
+    radial-gradient(60% 50% at 8% 6%, rgba(254, 215, 170, 0.62) 0%, transparent 70%),
+    radial-gradient(56% 52% at 94% 12%, rgba(254, 205, 211, 0.52) 0%, transparent 72%),
+    radial-gradient(60% 54% at 48% 100%, rgba(254, 243, 199, 0.65) 0%, transparent 72%),
+    linear-gradient(180deg, #fff8f2 0%, #fffbf5 55%, #fef3e8 100%);
+  --glass-bg: rgba(255, 253, 250, 0.72);
+  --glass-bg-strong: rgba(255, 253, 250, 0.9);
+  --glass-bar-bg: rgba(255, 250, 245, 0.8);
+  --glass-border: rgba(255, 255, 255, 0.88);
+  --glass-ring: rgba(223, 99, 57, 0.15);
+  --glass-shadow: 0 12px 34px -14px rgba(146, 64, 14, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  --hero-gradient: linear-gradient(145deg, rgba(254, 226, 202, 0.8) 0%, rgba(255, 253, 250, 0.85) 55%, rgba(254, 243, 199, 0.65) 100%);
+}
+
+/* ============================================================================
+   TEMA 3: AURORA NIGHT — Dark Luxury Smoked Glassmorphism (Nyaman Malam Hari)
+   ============================================================================ */
+[data-app-theme="midnight"] {
+  --background: #0b141f;
+  --foreground: #f1f6fb;
+  --card: rgba(20, 33, 49, 0.72);
+  --card-foreground: #f1f6fb;
+  --popover: rgba(16, 27, 41, 0.96);
+  --popover-foreground: #f1f6fb;
+  --primary: #14b88a;
+  --primary-hover: #0f9b74;
+  --primary-foreground: #042118;
+  --secondary: rgba(255, 255, 255, 0.08);
+  --secondary-foreground: #e6eff8;
+  --muted: rgba(255, 255, 255, 0.07);
+  --muted-foreground: #9cb1c7;
+  --accent: rgba(20, 184, 138, 0.18);
+  --accent-foreground: #6ee7b7;
+  --destructive: #f43f5e;
+  --destructive-foreground: #ffffff;
+  --border: rgba(255, 255, 255, 0.12);
+  --input: rgba(255, 255, 255, 0.18);
+  --ring: #2dd4bf;
+
+  --color-play-ink: #f1f6fb;
+  --color-play-ink-muted: #9cb1c7;
+  --color-play-ink-faint: #647b94;
+  --color-play-line: rgba(255, 255, 255, 0.13);
+  --color-play-polar: rgba(255, 255, 255, 0.06);
+  --color-play-snow: rgba(20, 33, 49, 0.78);
+  --color-play-blue-soft: rgba(14, 165, 233, 0.18);
+  --color-play-blue-ink: #7dd3fc;
+  --color-play-green-soft: rgba(16, 185, 129, 0.18);
+  --color-play-green-ink: #6ee7b7;
+  --color-play-gold-soft: rgba(245, 158, 11, 0.18);
+  --color-play-gold-ink: #fcd34d;
+  --color-play-red-soft: rgba(244, 63, 94, 0.18);
+  --color-play-red-ink: #fda4af;
+  --color-subject-purple-soft: rgba(168, 85, 247, 0.2);
+  --color-subject-purple-ink: #d8b4fe;
+  --color-subject-teal-soft: rgba(20, 184, 166, 0.2);
+  --color-subject-teal-ink: #5eead4;
+  --color-subject-rose-soft: rgba(244, 63, 94, 0.2);
+  --color-subject-rose-ink: #fda4af;
+
+  --app-canvas:
+    radial-gradient(58% 48% at 10% 6%, rgba(16, 185, 129, 0.24) 0%, transparent 68%),
+    radial-gradient(52% 46% at 92% 10%, rgba(99, 102, 241, 0.24) 0%, transparent 68%),
+    radial-gradient(56% 50% at 50% 100%, rgba(14, 165, 233, 0.18) 0%, transparent 72%),
+    linear-gradient(180deg, #09111b 0%, #0d1826 55%, #09121d 100%);
+  --glass-bg: rgba(20, 33, 49, 0.62);
+  --glass-bg-strong: rgba(17, 28, 43, 0.88);
+  --glass-bar-bg: rgba(11, 20, 31, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-ring: rgba(45, 212, 191, 0.24);
+  --glass-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --hero-gradient: linear-gradient(145deg, rgba(16, 185, 129, 0.2) 0%, rgba(20, 33, 49, 0.78) 55%, rgba(99, 102, 241, 0.18) 100%);
 }
 
 [data-font-scale="sm"] {
@@ -184,8 +302,12 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    background-color: var(--background);
+    background-image: var(--app-canvas);
+    background-attachment: fixed;
+    color: var(--foreground);
     line-height: 1.6;
+    transition: background-color 240ms ease, color 200ms ease;
   }
   h1,
   h2,
@@ -204,44 +326,93 @@
 }
 
 @layer utilities {
-  /* Efek tombol "3D" — tepi bawah tebal yang mengempis saat ditekan */
-  .press-3d {
-    border-width: 2px 2px 4px;
+  /* Luxury Glassmorphism Surfaces (terinspirasi Gambar 4 & 21st.dev liquid glass) */
+  .glass-card {
+    background: var(--glass-bg);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
   }
-  .press-3d:active:not(:disabled) {
-    transform: translateY(2px);
-    border-bottom-width: 2px;
-    margin-bottom: 2px;
+  .glass-card-strong {
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(24px) saturate(175%);
+    -webkit-backdrop-filter: blur(24px) saturate(175%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+  }
+  .glass-bar {
+    background: var(--glass-bar-bg);
+    backdrop-filter: blur(20px) saturate(170%);
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
+    border-color: var(--glass-border);
+  }
+  .glass-pill {
+    background: var(--glass-bg);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 4px 14px -6px rgba(15, 23, 42, 0.1);
+  }
+  .glass-hero {
+    background: var(--hero-gradient);
+    backdrop-filter: blur(24px) saturate(170%);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
   }
 
-  /* Micro-interactions ringan (dari D:\Asset Webside dan aplikasi\animations\micro-interactions.css) */
+  /* Line-art Figma: mix-blend-mode menghapus latar putih 100% transparan di tema terang & gelap */
+  .figma-lineart {
+    mix-blend-mode: multiply;
+    transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease;
+  }
+  [data-app-theme="midnight"] .figma-lineart {
+    filter: invert(1) brightness(1.08);
+    mix-blend-mode: screen;
+  }
+
+  /* Transisi lembut ala luxury app (menggantikan border bawah kaku) */
+  .press-3d {
+    border-width: 1px;
+    transition:
+      transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 180ms ease,
+      border-color 180ms ease,
+      background-color 180ms ease;
+  }
+  .press-3d:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+
+  /* Micro-interactions ringan */
   .anim-fade-up {
-    animation: fade-up-soft 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: fade-up-soft 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .anim-hover-lift {
     transition:
-      transform 0.2s ease,
-      box-shadow 0.2s ease,
-      border-color 0.2s ease,
-      background-color 0.2s ease;
+      transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 220ms ease,
+      border-color 220ms ease,
+      background-color 220ms ease;
   }
   .anim-hover-lift:hover {
-    transform: translateY(-2px);
+    transform: translateY(-3px);
   }
   .anim-hover-scale {
     transition:
-      transform 0.18s ease,
-      opacity 0.18s ease;
+      transform 180ms ease,
+      opacity 180ms ease;
   }
   .anim-hover-scale:hover {
-    transform: scale(1.06);
+    transform: scale(1.05);
   }
 }
 
 @keyframes fade-up-soft {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -261,7 +432,7 @@
       border-bottom-color: transparent;
     }
     to {
-      border-bottom-color: var(--color-play-line);
+      border-bottom-color: var(--border);
     }
   }
 }

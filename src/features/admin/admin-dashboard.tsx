@@ -22,6 +22,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "cn";
 import { PwaInstallPrompt } from "@/components/pwa-install-prompt";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -225,11 +226,11 @@ export function AdminDashboard({
   );
 
   return (
-    <div className="min-h-dvh bg-muted/35 text-foreground">
-      <header className="sticky top-0 z-20 border-b border-border/80 bg-white/95 backdrop-blur-md">
+    <div className="min-h-dvh text-foreground">
+      <header className="sticky top-0 z-20 glass-bar border-b">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-8">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold tracking-wider text-play-blue-ink uppercase">
+            <p className="text-[11px] font-bold tracking-wider text-primary uppercase">
               Portal Guru / Admin · {adminName}
             </p>
             <h1 className="truncate font-heading text-lg font-extrabold tracking-tight sm:text-2xl">
@@ -237,6 +238,7 @@ export function AdminDashboard({
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <ThemeSwitcher compact />
             <Button
               type="button"
               variant="outline"

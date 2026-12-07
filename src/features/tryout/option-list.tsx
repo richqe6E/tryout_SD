@@ -32,15 +32,15 @@ export function OptionList({ question, selectedOptionId, onSelect }: OptionListP
         <RadioGroupPrimitive.Item
           key={option.id}
           value={option.id}
-          className="group press-3d flex min-h-14 w-full items-start gap-3 rounded-2xl border-solid border-play-line bg-card px-3.5 py-3 text-left text-[var(--text-option)] leading-[1.55] font-medium text-foreground transition-colors duration-150 hover:border-play-blue/50 hover:bg-play-polar/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=checked]:border-play-blue data-[state=checked]:border-b-play-blue-strong data-[state=checked]:bg-play-blue-soft/75 data-[state=checked]:font-semibold data-[state=checked]:text-play-blue-ink sm:gap-3.5 sm:px-4 sm:py-3.5"
+          className="glass-card anim-hover-lift group flex min-h-14 w-full items-start gap-3 rounded-2xl px-4 py-3.5 text-left text-[var(--text-option)] leading-[1.55] font-medium text-foreground transition-all duration-150 hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=checked]:border-primary data-[state=checked]:bg-primary/12 data-[state=checked]:font-semibold data-[state=checked]:ring-2 data-[state=checked]:ring-primary/30 sm:gap-3.5 sm:px-5 sm:py-4"
         >
-          <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-lg border-2 border-play-line bg-white font-heading text-xs font-extrabold text-muted-foreground transition-colors group-data-[state=checked]:animate-pop group-data-[state=checked]:border-play-blue group-data-[state=checked]:bg-play-blue group-data-[state=checked]:text-white sm:size-8 sm:text-sm">
+          <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-background/80 font-heading text-xs font-extrabold text-muted-foreground transition-all group-data-[state=checked]:animate-pop group-data-[state=checked]:border-primary group-data-[state=checked]:bg-primary group-data-[state=checked]:text-primary-foreground sm:size-8 sm:text-sm">
             {OPTION_LETTERS[index]}
           </span>
           <span className="min-w-0 flex-1 pt-0.5 [overflow-wrap:anywhere]">{option.text}</span>
           <CheckCircle2
             aria-hidden="true"
-            className="mt-1 size-5 shrink-0 text-play-blue opacity-0 transition-opacity group-data-[state=checked]:opacity-100"
+            className="mt-1 size-5 shrink-0 text-primary opacity-0 transition-opacity group-data-[state=checked]:opacity-100"
           />
         </RadioGroupPrimitive.Item>
       ))}

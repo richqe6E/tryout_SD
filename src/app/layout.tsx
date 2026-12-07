@@ -17,7 +17,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#58cc02",
+  themeColor: "#0e9f6e",
   width: "device-width",
   initialScale: 1,
 };
@@ -44,10 +44,20 @@ export const metadata: Metadata = {
   },
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('latihansoalyuk:theme');if(t==='mint'||t==='peach'||t==='midnight'){document.documentElement.dataset.appTheme=t;}else{document.documentElement.dataset.appTheme='mint';}}catch(e){document.documentElement.dataset.appTheme='mint';}})();`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="id" className={`${inter.variable} ${plusJakartaSans.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col overflow-x-clip bg-background text-foreground">
+    <html
+      lang="id"
+      data-app-theme="mint"
+      suppressHydrationWarning
+      className={`${inter.variable} ${plusJakartaSans.variable} h-full antialiased`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="flex min-h-full flex-col overflow-x-clip text-foreground">
         <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
         <Toaster position="top-center" />
       </body>

@@ -24,10 +24,10 @@ type QuestionViewProps = {
   footnote?: ReactNode;
 };
 
-const PROMPT_INSTRUCTION: Record<QuestionType, string> = {
-  pg: "Pilih satu jawaban yang paling tepat di bawah ini.",
-  isian: "Ketik jawaban singkat dengan jelas dan tepat.",
-  esai: "Tulis jawaban uraian secara lengkap, jelas, dan berurutan.",
+const PROMPT_INSTRUCTION: Record<QuestionType, string | null> = {
+  pg: null,
+  isian: "Ketik jawaban singkat dengan jelas.",
+  esai: "Tulis jawaban uraian secara lengkap dan berurutan.",
 };
 
 export function QuestionView({
@@ -85,13 +85,13 @@ export function QuestionView({
 
         {/* Ilustrasi / Diagram SVG soal (jika ada) */}
         {question.visualKey ? (
-          <div className="flex justify-center overflow-hidden rounded-2xl border border-border bg-card p-3 sm:p-4">
+          <div className="glass-card flex justify-center overflow-hidden rounded-3xl p-3 sm:p-4">
             <QuestionVisual visualKey={question.visualKey} />
           </div>
         ) : null}
 
-        {/* Kartu Pertanyaan utama penuh lebar — lega di HP 360px maupun desktop */}
-        <Card className="rounded-2xl border-2 border-border border-l-4 border-l-play-blue bg-card py-4 shadow-2xs ring-0 sm:py-5">
+        {/* Kartu Pertanyaan utama penuh lebar bergaya Luxury Glassmorphism */}
+        <Card className="glass-card rounded-3xl border-l-4 border-l-primary py-5 ring-0 sm:py-6">
           <CardContent className="px-4 sm:px-6">
             <h1
               id="tryout-question-title"
@@ -102,11 +102,13 @@ export function QuestionView({
           </CardContent>
         </Card>
 
-        {/* Instruksi singkat tepat di atas area jawaban */}
+        {/* Area jawaban */}
         <div className="flex flex-col gap-3">
-          <p className="text-xs font-semibold text-muted-foreground sm:text-sm">
-            {PROMPT_INSTRUCTION[qType]}
-          </p>
+          {PROMPT_INSTRUCTION[qType] ? (
+            <p className="text-xs font-semibold text-muted-foreground sm:text-sm">
+              {PROMPT_INSTRUCTION[qType]}
+            </p>
+          ) : null}
           {children}
         </div>
 

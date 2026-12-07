@@ -2,8 +2,8 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Download, Smartphone } from "lucide-react";
+import { InfoPopover } from "@/components/info-popover";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -24,7 +24,8 @@ function getIosSnapshot(): boolean {
 }
 
 /**
- * Registrasi Service Worker + panduan instalasi PWA di HP Android/iOS untuk Siswa maupun Portal Admin.
+ * Strip PWA ringkas bergaya kaca: tombol Instal langsung saat tersedia, atau tombol `?`
+ * pop-up panduan agar tampilan layar utama tetap bersih & lega.
  */
 export function PwaInstallPrompt({ variant = "student" }: { variant?: "student" | "admin" }) {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
@@ -57,10 +58,7 @@ export function PwaInstallPrompt({ variant = "student" }: { variant?: "student" 
 
   if (installed || isStandalone) return null;
 
-  const title =
-    variant === "admin"
-      ? "Instal Portal Admin di HP"
-      : "Pasang Aplikasi Latihan Soal di HP";
+  const title = variant === "admin" ? "Pasang Portal Admin di HP" : "Pasang Aplikasi di HP";
 
   const handleInstall = async () => {
     if (!deferred) return;
@@ -71,43 +69,38 @@ export function PwaInstallPrompt({ variant = "student" }: { variant?: "student" 
   };
 
   return (
-    <Card className="w-full rounded-2xl border border-play-blue/30 bg-play-blue-soft/35 py-3.5 text-left shadow-none ring-0">
-      <CardContent className="flex items-center justify-between gap-3 px-4">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-play-blue-ink shadow-2xs">
-            <Smartphone aria-hidden="true" className="size-4" />
-          </span>
-          <div className="text-xs leading-relaxed text-foreground sm:text-sm">
-            <p className="font-heading font-bold text-play-blue-ink">{title}</p>
-            {deferred ? (
-              <p className="text-muted-foreground">
-                Tambahkan ke layar utama agar tampil penuh seperti aplikasi asli.
-              </p>
-            ) : isIos ? (
-              <p className="text-muted-foreground">
-                Di Safari iPhone/iPad: tekan <strong className="text-foreground">Bagikan (Share)</strong>{" "}
-                → <strong className="text-foreground">Tambah ke Layar Utama</strong>.
-              </p>
-            ) : (
-              <p className="text-muted-foreground">
-                Di Chrome HP: buka menu <strong className="text-foreground">⋮</strong> → pilih{" "}
-                <strong className="text-foreground">Tambahkan ke layar utama / Instal aplikasi</strong>.
-              </p>
-            )}
-          </div>
-        </div>
-        {deferred ? (
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => void handleInstall()}
-            className="h-9 shrink-0 rounded-xl bg-play-blue-strong px-3.5 text-xs font-bold text-white hover:bg-play-blue-strong/90"
-          >
-            <Download aria-hidden="true" className="size-3.5" />
-            Instal
-          </Button>
-        ) : null}
-      </CardContent>
-    </Card>
+    <div className="glass-card flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
+          <Smartphone aria-hidden="true" className="size-4" />
+        </span>
+        <p className="truncate font-heading text-xs font-bold text-foreground sm:text-sm">{title}</p>
+      </div>
+      {deferred ? (
+        <Button
+          type="button"
+          size="sm"
+          onClick={handleInstall}
+          className="h-8 shrink-0 gap-1.5 rounded-full bg-primary px-3.5 text-xs font-bold text-primary-foreground hover:brightness-105"
+        >
+          <Download aria-hidden="true" className="size-3.5" />
+          Instal
+        </Button>
+      ) : (
+        <InfoPopover title={title} subtitle="Agar tampil layar penuh seperti aplikasi asli" label="Cara">
+          {isIos ? (
+            <p>
+              Di Safari iPhone/iPad: tekan ikon <strong className="text-foreground">Bagikan (Share)</strong>, lalu
+              pilih <strong className="text-foreground">Tambah ke Layar Utama</strong>.
+            </p>
+          ) : (
+            <p>
+              Di Chrome Android: ketuk menu <strong className="text-foreground">⋮</strong> di pojok kanan atas, lalu
+              pilih <strong className="text-foreground">Tambahkan ke layar utama / Instal aplikasi</strong>.
+            </p>
+          )}
+        </InfoPopover>
+      )}
+    </div>
   );
 }

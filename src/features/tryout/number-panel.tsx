@@ -16,9 +16,9 @@ import {
 } from "./answer-status";
 
 const TILE_TONE: Record<QuestionStatus, string> = {
-  answered: "border-play-green border-b-play-green-strong bg-play-green-soft text-play-green-ink",
-  flagged: "border-play-gold border-b-play-gold-shade bg-play-gold-soft text-play-gold-ink",
-  empty: "border-play-line bg-white text-muted-foreground",
+  answered: "border-play-green bg-play-green-soft text-play-green-ink",
+  flagged: "border-play-gold bg-play-gold-soft text-play-gold-ink",
+  empty: "border-border bg-background/60 text-muted-foreground",
 };
 
 type NumberPanelProps = {
@@ -64,7 +64,7 @@ export function NumberPanel({
     <aside
       aria-labelledby={titleId}
       className={cn(
-        "flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-2xs sm:p-5",
+        "glass-card flex flex-col gap-4 rounded-3xl p-4 sm:p-5",
         className,
       )}
     >
